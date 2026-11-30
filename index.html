@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papadam Laundry | Clean, Fresh, Reliable</title>
+<meta name="description" content="Papadam Laundry: washing and ironing, starched agbada and native wear, suits, bedsheets, duvets, curtains and special fabrics. See our prices and order on WhatsApp: 07042207077. Calls: 08146236200.">
+<meta property="og:title" content="Papadam Laundry | Fresh Clothes, Happier Days">
+<meta property="og:description" content="Quality laundry care you can trust. See our prices and send your order on WhatsApp.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0B2A66">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='8' width='44' height='48' rx='8' fill='%230B2A66'/%3E%3Ccircle cx='32' cy='36' r='13' fill='white'/%3E%3Cpath d='M19 38c6-4 11 3 26-2v3a13 13 0 0 1-26 0z' fill='%231E9BF0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<!--
+  PAPADAM LAUNDRY WEBSITE
+  Single file. Upload as index.html to GitHub, import to Vercel. No build step.
+
+  HOW PRICE UPDATES WORK
+  1. Without Firebase (default): the admin page saves prices only on the device you edit from.
+     Good for testing. Customers on other phones will still see the default prices below.
+  2. With Firebase (recommended for live site): prices are saved online and every customer
+     sees your changes immediately.
+     a. Create a Firebase project, add a Web app, copy its config into CONFIG.firebase below.
+     b. Enable Authentication > Email/Password and add yourself as a user.
+     c. Create Firestore Database and paste these rules:
+          rules_version = '2';
+          service cloud.firestore {
+            match /databases/{db}/documents {
+              match /site/prices {
+                allow read: if true;
+                allow write: if request.auth != null;
+              }
+            }
+          }
+  Admin page: open yoursite.com/#admin
+-->
+<style>
+:root{
+  --navy:#0B2A66; --navy-2:#123A85; --sky:#1E9BF0; --sky-soft:#E6F4FE;
+  --ink:#0E1B33; --muted:#5A6782; --line:#E3E8F0; --bg:#F6F8FB; --white:#fff;
+  --green:#1FAF5A; --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--white);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+img,svg{display:block}
+.wrap{width:100%;max-width:1160px;margin:0 auto;padding:0 20px}
+.script{font-family:'Caveat',cursive;font-weight:700;color:var(--navy-2)}
+.eyebrow{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--sky)}
+h1,h2,h3{line-height:1.15;color:var(--navy)}
+h2{font-size:clamp(1.7rem,3.6vw,2.4rem);font-weight:800;margin:.4rem 0 .8rem}
+.lead{color:var(--muted);max-width:560px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;padding:.85rem 1.35rem;border-radius:999px;font-weight:700;font-size:.97rem;transition:transform .15s,background .15s,box-shadow .15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--navy);color:#fff}
+.btn-primary:hover{background:var(--navy-2)}
+.btn-wa{background:var(--green);color:#fff}
+.btn-wa:hover{background:#18984d}
+.btn-ghost{background:var(--white);color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
+.btn svg{width:20px;height:20px}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+
+/* Header */
+header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:70px}
+.brand{display:flex;align-items:center;gap:.6rem}
+.brand-mark{width:40px;height:40px}
+.brand-name{display:flex;flex-direction:column;line-height:1}
+.brand-name b{font-size:1.35rem;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+.brand-name small{font-size:.62rem;letter-spacing:.42em;color:var(--navy-2);font-weight:700;margin-top:3px}
+.nav-links{display:flex;align-items:center;gap:1.8rem;font-weight:600;font-size:.95rem}
+.nav-links a:not(.btn):hover{color:var(--sky)}
+.menu-btn{display:none;width:44px;height:44px;border-radius:12px;align-items:center;justify-content:center}
+.menu-btn svg{width:26px;height:26px;stroke:var(--navy)}
+
+/* Hero */
+.hero{background:linear-gradient(180deg,#fff 0%,var(--sky-soft) 100%);overflow:hidden;position:relative}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:center;padding:4.5rem 20px 5rem}
+.hero .script{font-size:clamp(1.6rem,3vw,2.1rem);display:block;margin-bottom:.3rem;transform:rotate(-2deg);transform-origin:left}
+.hero h1{font-size:clamp(2.3rem,5.6vw,3.9rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem}
+.hero h1 span{color:var(--sky)}
+.hero p{font-size:1.08rem;color:var(--muted);max-width:480px;margin-bottom:1.8rem}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:.8rem}
+.trio{display:flex;gap:1.2rem;margin-top:2rem;font-weight:700;color:var(--navy);font-size:.95rem;flex-wrap:wrap}
+.trio span{display:flex;align-items:center;gap:.45rem}
+.trio i{width:8px;height:8px;border-radius:50%;background:var(--sky);display:inline-block}
+.hero-card{background:#fff;border-radius:24px;padding:1.6rem;box-shadow:0 24px 60px -24px rgba(11,42,102,.35);position:relative}
+.hero-card .machine{width:120px;height:120px;margin:-70px auto 1rem}
+.hero-card h3{font-size:1rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:.8rem;text-align:center}
+.mini-list li{list-style:none;display:flex;justify-content:space-between;align-items:baseline;padding:.75rem 0;border-bottom:1px dashed var(--line);font-weight:600}
+.mini-list li:last-child{border:0}
+.mini-list strong{color:var(--navy);font-size:1.1rem}
+.mini-list em{font-style:normal;color:var(--muted);font-size:.85rem;font-weight:500;display:block}
+.hero-card .btn{width:100%;margin-top:1rem}
+.bubble{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff 0 18%,rgba(30,155,240,.25) 45%,rgba(30,155,240,.08) 70%);border:1px solid rgba(30,155,240,.25);pointer-events:none}
+
+/* Services */
+section{padding:5rem 0}
+.services{background:#fff}
+.svc-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1rem;margin-top:2.2rem}
+.svc{background:var(--bg);border-radius:var(--radius);padding:1.4rem 1.2rem;border:1px solid var(--line)}
+.svc .ic{width:52px;height:52px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;margin-bottom:1rem}
+.svc .ic svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.svc h3{font-size:1.02rem;margin-bottom:.3rem}
+.svc p{font-size:.88rem;color:var(--muted)}
+
+/* Prices */
+.prices{background:var(--bg)}
+.prices-head{display:flex;justify-content:space-between;align-items:flex-end;gap:1.5rem;flex-wrap:wrap}
+.updated{font-size:.85rem;color:var(--muted)}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.1rem;margin-top:2rem}
+.pcard{background:#fff;border-radius:var(--radius);border:1px solid var(--line);padding:1.3rem 1.3rem 1rem;display:flex;flex-direction:column}
+.pcard h3{font-size:1.15rem;margin-bottom:.15rem}
+.pcard .note{font-size:.86rem;color:var(--muted);margin-bottom:.8rem}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.opt-l{min-width:0}
+.opt-l span{display:block;font-size:.88rem;color:var(--muted)}
+.opt-l b{font-size:1.25rem;color:var(--navy);font-weight:800}
+.opt-l .ask{font-size:.95rem;color:var(--navy-2);font-weight:700}
+.step{display:flex;align-items:center;background:var(--sky-soft);border-radius:999px;flex-shrink:0}
+.step button{width:38px;height:38px;border-radius:50%;font-size:1.25rem;font-weight:700;color:var(--navy)}
+.step button:hover{background:rgba(30,155,240,.18)}
+.step output{min-width:26px;text-align:center;font-weight:700}
+.price-foot{margin-top:1.6rem;font-size:.9rem;color:var(--muted)}
+
+/* Order bar */
+.orderbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,140%);width:calc(100% - 32px);max-width:640px;background:var(--navy);color:#fff;border-radius:20px;padding:.8rem .8rem .8rem 1.3rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;box-shadow:0 18px 40px -12px rgba(11,42,102,.6);z-index:60;transition:transform .3s ease}
+.orderbar.show{transform:translate(-50%,0)}
+.orderbar small{display:block;opacity:.75;font-size:.8rem}
+.orderbar strong{font-size:1.3rem}
+.orderbar .acts{display:flex;gap:.5rem;align-items:center}
+.orderbar .clear{font-size:.85rem;opacity:.8;padding:.5rem;text-decoration:underline}
+
+/* How */
+.how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;margin-top:2.2rem;counter-reset:s}
+.how{padding:1.6rem;border-radius:var(--radius);border:1px solid var(--line);position:relative}
+.how::before{counter-increment:s;content:counter(s,decimal-leading-zero);font-weight:800;font-size:2.4rem;color:var(--sky);opacity:.35;display:block;line-height:1;margin-bottom:.8rem}
+.how h3{font-size:1.1rem;margin-bottom:.35rem}
+.how p{color:var(--muted);font-size:.94rem}
+
+/* Contact */
+.contact{background:var(--navy);color:#fff;position:relative;overflow:hidden}
+.contact h2{color:#fff}
+.contact .lead{color:#C9D6F0}
+.contact-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:2rem;align-items:center}
+.phone-big{display:flex;align-items:center;gap:1rem;margin:1.6rem 0}
+.phone-big .pi{width:62px;height:62px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.phone-big .pi svg{width:30px;height:30px;fill:var(--navy)}
+.phone-big small{display:block;color:#C9D6F0}
+.phone-big a{font-size:clamp(1.8rem,4.5vw,2.6rem);font-weight:800;letter-spacing:-.01em}
+.contact .script{color:#fff;font-size:2.2rem;transform:rotate(-4deg);text-align:center}
+.contact .btn-ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+
+footer{background:#081F4D;color:#9FB1D6;font-size:.88rem;padding:1.6rem 0}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
+footer a:hover{color:#fff}
+
+/* Admin */
+#admin{position:fixed;inset:0;background:var(--bg);z-index:100;overflow-y:auto;display:none}
+#admin.open{display:block}
+.admin-top{background:var(--navy);color:#fff;position:sticky;top:0;z-index:2}
+.admin-top .wrap{display:flex;justify-content:space-between;align-items:center;height:64px;gap:1rem}
+.admin-top a{font-size:.9rem;opacity:.85}
+.admin-body{padding:2rem 0 6rem}
+.login{max-width:380px;margin:3rem auto;background:#fff;padding:2rem;border-radius:var(--radius);border:1px solid var(--line)}
+.login h2{font-size:1.5rem}
+label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:.9rem 0 .35rem}
+input,textarea{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--sky)}
+.login .btn{width:100%;margin-top:1.2rem}
+.msg{margin-top:.8rem;font-size:.9rem;font-weight:600}
+.msg.err{color:#C62828}.msg.ok{color:var(--green)}
+.mode-note{background:#FFF7E0;border:1px solid #F2D58A;color:#6B5200;padding:.8rem 1rem;border-radius:12px;font-size:.88rem;margin-bottom:1.2rem}
+.ed-item{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;margin-bottom:1rem}
+.ed-row{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.ed-opt{display:grid;grid-template-columns:1fr 140px 40px;gap:.6rem;align-items:end;margin-top:.5rem}
+.ed-opt label{margin-top:0}
+.icon-x{width:40px;height:46px;border-radius:10px;color:#C62828;font-size:1.3rem;font-weight:700}
+.icon-x:hover{background:#FDECEC}
+.ed-actions{display:flex;justify-content:space-between;gap:.6rem;margin-top:1rem;flex-wrap:wrap}
+.link-btn{color:var(--sky);font-weight:700;font-size:.9rem;padding:.4rem 0}
+.link-btn.danger{color:#C62828}
+.save-bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:.8rem 0;z-index:3}
+.save-bar .wrap{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+/* Responsive */
+@media (max-width:1000px){.svc-grid{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:860px){
+  .hero-grid,.contact-grid{grid-template-columns:1fr}
+  .hero-grid{padding:3rem 20px 4rem;gap:4.5rem}
+  .how-grid{grid-template-columns:1fr}
+  .menu-btn{display:flex}
+  .nav-links{position:absolute;top:70px;left:0;right:0;background:#fff;flex-direction:column;align-items:stretch;gap:0;padding:.5rem 20px 1.2rem;border-bottom:1px solid var(--line);display:none}
+  .nav-links.open{display:flex}
+  .nav-links a:not(.btn){padding:.85rem 0;border-bottom:1px solid var(--line)}
+  .nav-links .btn{margin-top:1rem}
+}
+@media (max-width:600px){
+  section{padding:3.8rem 0}
+  .svc-grid{grid-template-columns:1fr 1fr}
+  .price-grid{grid-template-columns:1fr}
+  .ed-row{grid-template-columns:1fr}
+  .ed-opt{grid-template-columns:1fr 110px 40px}
+  .orderbar .clear{display:none}
+  .orderbar .btn{padding:.75rem 1rem}
+}
+@media (max-width:380px){.svc-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Notice + credit + admin extras */
+.notice{background:var(--sky);color:#fff;text-align:center;font-weight:600;font-size:.92rem;padding:.6rem 20px}
+.notice[hidden]{display:none}
+footer .dev-credit{align-items:center;justify-content:space-between;gap:1rem;padding:1.3rem 20px;margin-bottom:1.2rem;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(255,255,255,.04)}
+.dev-credit b{display:block;color:#fff;font-size:1.05rem}
+.dev-credit span{font-size:.88rem}
+.dev-credit .btn{padding:.7rem 1.1rem;font-size:.9rem}
+.admin-tabs{display:flex;gap:.4rem;overflow-x:auto;margin-bottom:1.4rem;padding-bottom:.2rem}
+.admin-tabs button{white-space:nowrap;padding:.6rem 1rem;border-radius:999px;font-weight:700;font-size:.9rem;background:#fff;border:1.5px solid var(--line);color:var(--muted)}
+.admin-tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+.chk{display:flex;align-items:center;gap:.6rem;font-size:.95rem;color:var(--ink);margin:0 0 .4rem}
+.chk input{width:22px;height:22px;accent-color:var(--navy)}
+.svc-ed{display:grid;grid-template-columns:150px 1fr 1fr;gap:.8rem}
+.preview-ic{width:44px;height:44px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center}
+.preview-ic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:600px){.svc-ed{grid-template-columns:1fr}footer .dev-credit{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+
+<div class="notice" id="notice" hidden></div>
+<header>
+  <div class="wrap nav">
+    <a href="#top" class="brand" aria-label="Papadam Laundry home">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="6" width="44" height="50" rx="9" fill="#0B2A66"/><rect x="16" y="12" width="14" height="4" rx="2" fill="#fff"/><circle cx="41" cy="14" r="2.4" fill="#fff"/><circle cx="47" cy="14" r="2.4" fill="#fff"/><circle cx="32" cy="36" r="13" fill="#fff"/><path d="M19 38c6-4 11 3 26-2v1a13 13 0 0 1-26 1z" fill="#1E9BF0"/><path d="M4 50c14 6 32 6 52-8-6 14-26 20-44 16C8 57 5 54 4 50z" fill="#1E9BF0"/></svg>
+      <span class="brand-name"><b>Papadam</b><small>LAUNDRY</small></span>
+    </a>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="#services">Services</a>
+      <a href="#prices">Prices</a>
+      <a href="#how">How it works</a>
+      <a href="#contact">Contact</a>
+      <a class="btn btn-wa" data-wa="" href="https://wa.me/2347042207077" target="_blank" rel="noopener">WhatsApp us</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" style="padding:0">
+    <span class="bubble" style="width:90px;height:90px;left:-30px;top:60px"></span>
+    <span class="bubble" style="width:40px;height:40px;left:46%;top:40px"></span>
+    <span class="bubble" style="width:130px;height:130px;right:-50px;bottom:-40px"></span>
+    <div class="wrap hero-grid">
+      <div>
+        <span class="script">Fresh Clothes, Happier Days</span>
+        <h1>Quality laundry care <span>you can trust.</span></h1>
+        <p>Washing, starching and ironing for everyday wear, native attire, suits and household fabrics. Check our prices, pick what you need and send your order straight to us on WhatsApp.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="#prices">See our prices</a>
+          <a class="btn btn-ghost" data-call href="tel:+2348146236200">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+            Call <span data-show="callPretty">0814 623 6200</span></a>
+        </div>
+        <div class="trio"><span><i></i>Clean</span><span><i></i>Fresh</span><span><i></i>Reliable</span></div>
+      </div>
+      <aside class="hero-card" aria-label="Popular prices">
+        <svg class="machine" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="#E6F4FE"/><rect x="28" y="20" width="64" height="80" rx="12" fill="#0B2A66"/><rect x="36" y="28" width="20" height="5" rx="2.5" fill="#fff"/><circle cx="74" cy="30.5" r="3" fill="#fff"/><circle cx="83" cy="30.5" r="3" fill="#fff"/><circle cx="60" cy="66" r="21" fill="#fff"/><path d="M39 69c10-7 18 5 42-3v2a21 21 0 0 1-42 1z" fill="#1E9BF0"/><circle cx="96" cy="22" r="6" fill="#1E9BF0" opacity=".8"/><circle cx="104" cy="36" r="3" fill="#1E9BF0" opacity=".6"/></svg>
+        <h3>Popular right now</h3>
+        <ul class="mini-list" id="miniList"></ul>
+        <a class="btn btn-primary" href="#prices">Full price list</a>
+      </aside>
+    </div>
+  </section>
+
+  <section class="services" id="services">
+    <div class="wrap">
+      <span class="eyebrow">Our services</span>
+      <h2>Every fabric, handled with care</h2>
+      <p class="lead">From your daily round necks to the agbada you wear for owambe, we wash, starch and press so everything comes back ready to wear.</p>
+      <div class="svc-grid" id="svcGrid"></div>
+    </div>
+  </section>
+
+  <section class="prices" id="prices">
+    <div class="wrap">
+      <div class="prices-head">
+        <div>
+          <span class="eyebrow">Price list</span>
+          <h2>Clear prices, no surprises</h2>
+          <p class="lead">Prices are per item. Tap + to add items and we will total it for you, then send the list to us on WhatsApp.</p>
+        </div>
+        <p class="updated" id="updatedAt"></p>
+      </div>
+      <div class="price-grid" id="priceGrid" aria-live="polite"></div>
+      <p class="price-foot">Have something not listed? Send us a message on WhatsApp and we will give you a price.</p>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <span class="eyebrow">How it works</span>
+      <h2>Three easy steps</h2>
+      <div class="how-grid">
+        <div class="how"><h3>Send your list</h3><p>Pick your items on this page or simply chat us on WhatsApp with what you have.</p></div>
+        <div class="how"><h3>We clean with care</h3><p>Each piece is washed, starched where needed and ironed neatly.</p></div>
+        <div class="how"><h3>Collect fresh clothes</h3><p>We let you know when your clothes are ready, clean, fresh and folded.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <span class="bubble" style="width:160px;height:160px;right:-40px;top:-40px;opacity:.5"></span>
+    <div class="wrap contact-grid">
+      <div>
+        <span class="eyebrow" style="color:#7CC6F8">Contact us</span>
+        <h2>Ready when you are</h2>
+        <p class="lead">Send a WhatsApp message to place an order, or give us a call if you would rather talk.</p>
+        <div class="phone-big">
+          <div class="pi"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.7-1.3 1.3-1.9 1.4-.5 0-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.4.1.1.1.8-.1 1.5z"/></svg></div>
+          <div><small>WhatsApp (chat only)</small><a data-wa="" data-show="wa" href="https://wa.me/2347042207077" target="_blank" rel="noopener">07042207077</a></div>
+        </div>
+        <div class="phone-big">
+          <div class="pi"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div>
+          <div><small>Calls</small><a data-call data-show="call" href="tel:+2348146236200">08146236200</a></div>
+        </div>
+        <div class="hero-ctas">
+          <a class="btn btn-wa" data-wa="Hello Papadam Laundry, I would like to place an order." href="https://wa.me/2347042207077" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.7-1.3 1.3-1.9 1.4-.5 0-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.4.1.1.1.8-.1 1.5z"/></svg>
+            Chat on WhatsApp</a>
+          <a class="btn btn-ghost" data-call href="tel:+2348146236200">Call <span data-show="callPretty">0814 623 6200</span></a>
+        </div>
+      </div>
+      <p class="script">Your Clothes,<br>Our Priority</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap dev-credit">
+    <div><b>Need a website like this?</b><span>DM for negotiation. Sites built for businesses of any size.</span></div>
+    <a class="btn btn-wa" id="devLink" href="#" target="_blank" rel="noopener">DM on WhatsApp</a>
+  </div>
+  <div class="wrap foot-bottom">
+    <span>&copy; <span id="yr"></span> Papadam Laundry. Clean, Fresh, Reliable.</span>
+    <a href="#admin">Admin</a>
+  </div>
+</footer>
+
+<div class="orderbar" id="orderBar" role="region" aria-label="Your order">
+  <div><small id="obCount">0 items</small><strong id="obTotal">₦0</strong></div>
+  <div class="acts">
+    <button class="clear" id="obClear">Clear</button>
+    <a class="btn btn-wa" id="obSend" href="#" target="_blank" rel="noopener">Send order</a>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" role="dialog" aria-modal="true" aria-label="Admin">
+  <div class="admin-top"><div class="wrap"><strong>Papadam Admin</strong><a href="#" id="adminClose">Back to site</a></div></div>
+  <div class="wrap admin-body" id="adminBody"></div>
+</div>
+
+<script>
+/* ===================== SETTINGS ===================== */
+const CONFIG = {
+  firebase: {
+    apiKey: "AIzaSyC12nbDVcSNGGeA7KELz0cvfoZIAZtizG8",
+    authDomain: "laundry-4021b.firebaseapp.com",
+    projectId: "laundry-4021b",
+    storageBucket: "laundry-4021b.firebasestorage.app",
+    messagingSenderId: "740391856288",
+    appId: "1:740391856288:web:68416f8f61c544639101c5",
+    measurementId: "G-M0XYMPDZ7D"
+  },
+  // Used only if Firebase fails to load (testing mode).
+  adminPin: "papadam2026",
+  // "Need a website like this?" button in the footer. Change the number to your own if needed.
+  developer: {
+    whatsapp: "07042207077",
+    message: "Hello, I saw the Papadam Laundry website and I need a website like this. Can we talk about the price?"
+  }
+};
+
+/* Default content. After your first save in the admin page, the saved version is used instead. */
+const DEFAULT_DATA = {
+  contact: { whatsapp: "07042207077", call: "08146236200" },
+  notice: { on: false, text: "" },
+  services: [
+    { icon:"shirt",   title:"Washing & Ironing",       text:"All types of clothes" },
+    { icon:"bed",     title:"Bedsheets & Duvet",       text:"Home and hotel" },
+    { icon:"curtain", title:"Curtains & Drapes",       text:"Taken down fresh, returned crisp" },
+    { icon:"jacket",  title:"Suede & Special Fabrics", text:"Delicate items cleaned the right way" },
+    { icon:"clock",   title:"Quick & Reliable",        text:"Your clothes, our priority" }
+  ],
+  items: [
+    { id:"agbada",  name:"Complete agbada", note:"Washed, starched and ironed", options:[{label:"With starch", price:1500}] },
+    { id:"suit",    name:"Complete suit", note:"Jacket and trousers", options:[{label:"Per suit", price:1500}] },
+    { id:"native",  name:"Up and down native", note:"Top and trousers", options:[{label:"With starch", price:800},{label:"Without starch", price:600}] },
+    { id:"roundneck", name:"Round neck", note:"T-shirts and polos", options:[{label:"With ironing", price:400},{label:"Without ironing", price:300}] },
+    { id:"trousers",name:"Trousers", note:"Washed and ironed", options:[{label:"Per piece", price:400}] },
+    { id:"jeans",   name:"Jeans", note:"Washed and ironed", options:[{label:"Per piece", price:400}] },
+    { id:"bedding", name:"Bedsheets & duvet", note:"Home and hotel", options:[{label:"Per item", price:null}] },
+    { id:"curtains",name:"Curtains & drapes", note:"Priced by size", options:[{label:"Per piece", price:null}] },
+    { id:"suede",   name:"Suede & special fabrics", note:"Priced after inspection", options:[{label:"Per item", price:null}] }
+  ]
+};
+
+const ICONS = {
+  shirt:   ["Shirt",    '<path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z"/>'],
+  bed:     ["Bed",      '<path d="M3 19V6M3 14h18v5M7 14v-3h6v3M21 14v-2a2 2 0 0 0-2-2h-6"/>'],
+  curtain: ["Curtain",  '<path d="M3 3h18M5 3c0 7 1 13 3 18H5M19 3c0 7-1 13-3 18h3M12 3v18"/>'],
+  jacket:  ["Jacket",   '<path d="M8 3l4 4 4-4 4 3v15H4V6zM12 7v14M9 14h1M14 14h1"/>'],
+  clock:   ["Clock",    '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  iron:    ["Iron",     '<path d="M2 17h17a2 2 0 0 0 2-2v-1a6 6 0 0 0-6-6H9M9 8v3h7M2 17l2.5-4H14"/>'],
+  basket:  ["Basket",   '<path d="M3 10h18l-2 10H5zM7 10l3-6M17 10l-3-6M9 14v3M12 14v3M15 14v3"/>'],
+  sparkle: ["Sparkle",  '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>'],
+  truck:   ["Delivery", '<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'],
+  tag:     ["Offer",    '<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.2"/>']
+};
+
+/* ===================== STATE ===================== */
+let site = clone(DEFAULT_DATA);
+let updatedAt = null;
+let cart = {};
+let fb = null;
+const LS_KEY = "papadam_site_v2";
+const $ = s => document.querySelector(s);
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+const naira = n => "₦" + Number(n).toLocaleString("en-NG");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hasPrice = p => p !== null && p !== "" && !isNaN(p) && Number(p) > 0;
+const digits = n => String(n||"").replace(/\D/g,"");
+const intl = n => { const d = digits(n); return d.startsWith("0") ? "234"+d.slice(1) : d; };
+const pretty = n => { const d = digits(n); return d.length===11 ? `${d.slice(0,4)} ${d.slice(4,7)} ${d.slice(7)}` : n; };
+const waLink = (num, text) => `https://wa.me/${intl(num)}${text ? "?text="+encodeURIComponent(text) : ""}`;
+
+function normalise(d){
+  d = d || {};
+  return {
+    items:    Array.isArray(d.items) ? d.items : clone(DEFAULT_DATA.items),
+    services: Array.isArray(d.services) ? d.services : clone(DEFAULT_DATA.services),
+    notice:   { ...DEFAULT_DATA.notice, ...(d.notice||{}) },
+    contact:  { ...DEFAULT_DATA.contact, ...(d.contact||{}) }
+  };
+}
+
+/* ===================== DATA ===================== */
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+
+async function initFirebase(){
+  if (!CONFIG.firebase) return;
+  try{
+    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    await loadScript(base+"firebase-app-compat.js");
+    await loadScript(base+"firebase-auth-compat.js");
+    await loadScript(base+"firebase-firestore-compat.js");
+    firebase.initializeApp(CONFIG.firebase);
+    fb = { auth: firebase.auth(), db: firebase.firestore() };
+  }catch(e){ console.warn("Firebase failed to load, using local mode", e); fb = null; }
+}
+
+async function loadSite(){
+  if (fb){
+    try{
+      const snap = await fb.db.collection("site").doc("prices").get();
+      if (snap.exists){ site = normalise(snap.data()); updatedAt = snap.data().updatedAt || null; }
+    }catch(e){ console.warn(e); }
+  } else {
+    try{ const raw = localStorage.getItem(LS_KEY); if (raw){ const d = JSON.parse(raw); site = normalise(d); updatedAt = d.updatedAt||null; } }catch(e){}
+  }
+}
+
+async function saveSite(data){
+  const payload = { ...data, updatedAt: new Date().toISOString() };
+  if (fb) await fb.db.collection("site").doc("prices").set(payload);
+  else localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  site = normalise(payload); updatedAt = payload.updatedAt; cart = {};
+  renderAll();
+}
+
+/* ===================== PUBLIC RENDER ===================== */
+function renderContact(){
+  const c = site.contact;
+  document.querySelectorAll("[data-wa]").forEach(a => a.href = waLink(c.whatsapp, a.dataset.wa));
+  document.querySelectorAll("[data-call]").forEach(a => a.href = "tel:+" + intl(c.call));
+  document.querySelectorAll("[data-show]").forEach(el => {
+    const k = el.dataset.show;
+    el.textContent = k==="wa" ? c.whatsapp : k==="call" ? c.call : k==="callPretty" ? pretty(c.call) : el.textContent;
+  });
+  $("#devLink").href = waLink(CONFIG.developer.whatsapp, CONFIG.developer.message);
+}
+
+function renderNotice(){
+  const n = site.notice, el = $("#notice");
+  if (n.on && n.text.trim()){ el.textContent = n.text; el.hidden = false; } else el.hidden = true;
+}
+
+function iconSvg(k){ return `<svg viewBox="0 0 24 24">${(ICONS[k]||ICONS.sparkle)[1]}</svg>`; }
+
+function renderServices(){
+  $("#svcGrid").innerHTML = site.services.map(s => `
+    <div class="svc"><div class="ic">${iconSvg(s.icon)}</div><h3>${esc(s.title)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ""}</div>`).join("");
+}
+
+function renderMini(){
+  const picks = [];
+  for (const it of site.items){
+    const o = (it.options||[]).find(o=>hasPrice(o.price));
+    if (o) picks.push(`<li><span>${esc(it.name)}<em>${esc(o.label)}</em></span><strong>${naira(o.price)}</strong></li>`);
+    if (picks.length === 4) break;
+  }
+  $("#miniList").innerHTML = picks.join("") || `<li>Contact us for pricing</li>`;
+}
+
+function renderPrices(){
+  $("#priceGrid").innerHTML = site.items.map(it => `
+    <article class="pcard">
+      <h3>${esc(it.name)}</h3>
+      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}
+      ${(it.options||[]).map((o,i) => {
+        const key = it.id+"|"+i, q = cart[key]||0;
+        return `<div class="opt">
+          <div class="opt-l"><span>${esc(o.label)}</span>${hasPrice(o.price) ? `<b>${naira(o.price)}</b>` : `<span class="ask">Contact us for pricing</span>`}</div>
+          ${hasPrice(o.price) ? `<div class="step" role="group" aria-label="Quantity for ${esc(it.name)}, ${esc(o.label)}">
+            <button data-k="${esc(key)}" data-d="-1" aria-label="Remove one">&minus;</button>
+            <output>${q}</output>
+            <button data-k="${esc(key)}" data-d="1" aria-label="Add one">+</button>
+          </div>` : `<a class="btn btn-ghost" style="padding:.5rem .9rem;font-size:.85rem" target="_blank" rel="noopener" href="${waLink(site.contact.whatsapp, "Hello Papadam Laundry, what is your price for "+it.name+"?")}">Ask</a>`}
+        </div>`;
+      }).join("")}
+    </article>`).join("");
+  $("#updatedAt").textContent = updatedAt ? "Prices last updated " + new Date(updatedAt).toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"}) : "";
+}
+
+function cartLines(){
+  const lines = [];
+  for (const [key,q] of Object.entries(cart)){
+    if (!q) continue;
+    const [id,i] = key.split("|"); const it = site.items.find(x=>x.id===id); const o = it && it.options[+i];
+    if (o && hasPrice(o.price)) lines.push({ text:`${q} x ${it.name} (${o.label})`, sub:q*Number(o.price), q });
+  }
+  return lines;
+}
+
+function renderCart(){
+  const lines = cartLines();
+  const total = lines.reduce((a,l)=>a+l.sub,0), count = lines.reduce((a,l)=>a+l.q,0);
+  $("#orderBar").classList.toggle("show", count>0);
+  $("#obCount").textContent = count + (count===1?" item":" items");
+  $("#obTotal").textContent = naira(total);
+  const msg = "Hello Papadam Laundry, I would like to place an order:\n\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\n\nEstimated total: ${naira(total)}`;
+  $("#obSend").href = waLink(site.contact.whatsapp, msg);
+}
+
+function renderAll(){ renderContact(); renderNotice(); renderServices(); renderMini(); renderPrices(); renderCart(); }
+
+$("#priceGrid").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  const k = b.dataset.k; cart[k] = Math.max(0,(cart[k]||0)+Number(b.dataset.d));
+  b.parentElement.querySelector("output").textContent = cart[k];
+  renderCart();
+});
+$("#obClear").addEventListener("click", ()=>{ cart = {}; renderPrices(); renderCart(); });
+
+/* ===================== NAV ===================== */
+const menuBtn = $("#menuBtn"), navLinks = $("#navLinks");
+menuBtn.addEventListener("click", ()=>{ const o = navLinks.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", o); });
+navLinks.addEventListener("click", e=>{ if (e.target.closest("a")) { navLinks.classList.remove("open"); menuBtn.setAttribute("aria-expanded", false); } });
+$("#yr").textContent = new Date().getFullYear();
+
+/* ===================== ADMIN ===================== */
+let draft = null, tab = "items", dirty = false;
+const TABS = [["items","Prices"],["services","Services"],["notice","Announcement"],["contact","Contact numbers"]];
+const isLocalAuthed = () => { try{ return sessionStorage.getItem("papadam_admin")==="1"; }catch(e){ return false; } };
+const isAuthed = () => fb ? !!fb.auth.currentUser : isLocalAuthed();
+
+function openAdmin(){ $("#admin").classList.add("open"); document.body.style.overflow="hidden"; isAuthed() ? startEditor() : renderLogin(); }
+function closeAdmin(){ $("#admin").classList.remove("open"); document.body.style.overflow=""; }
+$("#adminClose").addEventListener("click", e=>{
+  e.preventDefault();
+  if (dirty && !confirm("You have changes that are not saved. Leave anyway?")) return;
+  dirty = false; history.replaceState(null,"",location.pathname); closeAdmin();
+});
+window.addEventListener("hashchange", ()=> location.hash==="#admin" ? openAdmin() : closeAdmin());
+
+function renderLogin(){
+  $("#adminBody").innerHTML = `
+    <form class="login" id="loginForm">
+      <h2>Admin login</h2>
+      <p class="lead" style="font-size:.92rem">Sign in to update your website.</p>
+      ${fb ? `<label for="em">Email</label><input id="em" type="email" required autocomplete="username">
+              <label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">`
+           : `<label for="pw">Admin PIN</label><input id="pw" type="password" required autocomplete="current-password">`}
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p class="msg err" id="loginMsg"></p>
+    </form>`;
+  $("#loginForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const m = $("#loginMsg"); m.textContent = "";
+    try{
+      if (fb){ await fb.auth.signInWithEmailAndPassword($("#em").value.trim(), $("#pw").value); }
+      else if ($("#pw").value === CONFIG.adminPin){ sessionStorage.setItem("papadam_admin","1"); }
+      else throw new Error("Wrong PIN");
+      startEditor();
+    }catch(err){ m.textContent = fb ? "Login failed. Check your email and password." : "Wrong PIN. Try again."; }
+  });
+}
+
+function startEditor(){ draft = clone(site); dirty = false; drawEditor(); }
+
+function moveBtns(list,i){
+  return `<button class="link-btn" data-act="up" data-list="${list}" data-i="${i}" aria-label="Move up">↑</button>
+          <button class="link-btn" data-act="down" data-list="${list}" data-i="${i}" aria-label="Move down" style="margin:0 .8rem">↓</button>`;
+}
+
+function panelItems(){
+  return `<p class="lead" style="margin-bottom:1.2rem">Leave a price empty to show "Contact us for pricing".</p>
+    ${draft.items.map((it,i)=>`
+      <div class="ed-item">
+        <div class="ed-row">
+          <div><label>Item name</label><input data-path="items.${i}.name" value="${esc(it.name)}"></div>
+          <div><label>Short note (optional)</label><input data-path="items.${i}.note" value="${esc(it.note||"")}"></div>
+        </div>
+        ${(it.options||[]).map((o,j)=>`
+          <div class="ed-opt">
+            <div><label>Option</label><input data-path="items.${i}.options.${j}.label" value="${esc(o.label)}"></div>
+            <div><label>Price (₦)</label><input data-path="items.${i}.options.${j}.price" data-num type="number" inputmode="numeric" min="0" step="50" value="${hasPrice(o.price)?o.price:""}"></div>
+            <button class="icon-x" data-act="delopt" data-i="${i}" data-j="${j}" aria-label="Remove option">&times;</button>
+          </div>`).join("")}
+        <div class="ed-actions">
+          <button class="link-btn" data-act="addopt" data-i="${i}">+ Add option</button>
+          <span>${moveBtns("items",i)}<button class="link-btn danger" data-act="del" data-list="items" data-i="${i}">Remove item</button></span>
+        </div>
+      </div>`).join("")}
+    <button class="btn btn-ghost" data-act="additem">+ Add new item</button>`;
+}
+
+function panelServices(){
+  return `<p class="lead" style="margin-bottom:1.2rem">These show in the "Our services" section. Pick an icon, a title and a short line.</p>
+    ${draft.services.map((s,i)=>`
+      <div class="ed-item">
+        <div class="svc-ed">
+          <div><label>Icon</label>
+            <div style="display:flex;gap:.5rem;align-items:center">
+              <span class="preview-ic">${iconSvg(s.icon)}</span>
+              <select data-path="services.${i}.icon" data-redraw>${Object.entries(ICONS).map(([k,v])=>`<option value="${k}" ${k===s.icon?"selected":""}>${v[0]}</option>`).join("")}</select>
+            </div>
+          </div>
+          <div><label>Title</label><input data-path="services.${i}.title" value="${esc(s.title)}"></div>
+          <div><label>Short line (optional)</label><input data-path="services.${i}.text" value="${esc(s.text||"")}"></div>
+        </div>
+        <div class="ed-actions"><span></span>
+          <span>${moveBtns("services",i)}<button class="link-btn danger" data-act="del" data-list="services" data-i="${i}">Remove service</button></span>
+        </div>
+      </div>`).join("")}
+    <button class="btn btn-ghost" data-act="addsvc">+ Add new service</button>`;
+}
+
+function panelNotice(){
+  return `<div class="ed-item">
+      <label class="chk"><input type="checkbox" data-path="notice.on" ${draft.notice.on?"checked":""}> Show announcement bar at the top of the website</label>
+      <label for="nt">Announcement text</label>
+      <textarea id="nt" rows="3" data-path="notice.text" placeholder="e.g. We will be closed on public holidays. Chat us on WhatsApp to book ahead.">${esc(draft.notice.text)}</textarea>
+      <p class="lead" style="font-size:.88rem;margin-top:.6rem">Use this for promos, holiday closures or new services. Untick the box to hide it.</p>
+    </div>`;
+}
+
+function panelContact(){
+  return `<div class="ed-item">
+      <label for="cw">WhatsApp number (chat only)</label>
+      <input id="cw" data-path="contact.whatsapp" inputmode="tel" value="${esc(draft.contact.whatsapp)}">
+      <label for="cc">Number for calls</label>
+      <input id="cc" data-path="contact.call" inputmode="tel" value="${esc(draft.contact.call)}">
+      <p class="lead" style="font-size:.88rem;margin-top:.6rem">Write numbers like 08146236200. Every WhatsApp and call button on the site updates automatically.</p>
+    </div>`;
+}
+
+function drawEditor(){
+  const panels = { items:panelItems, services:panelServices, notice:panelNotice, contact:panelContact };
+  $("#adminBody").innerHTML = `
+    ${fb ? "" : `<div class="mode-note"><b>Testing mode.</b> Firebase did not load, so changes save on this device only.</div>`}
+    <h2 style="margin-top:0">Edit your website</h2>
+    <div class="admin-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?"on":""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</div>
+    ${panels[tab]()}
+    <div class="save-bar"><div class="wrap">
+      <span class="msg" id="saveMsg">${dirty ? "You have unsaved changes." : ""}</span>
+      <span style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn btn-ghost" data-act="logout" style="padding:.7rem 1rem">Log out</button>
+        <button class="btn btn-primary" data-act="save">Save changes</button>
+      </span>
+    </div></div>`;
+}
+
+function setPath(obj, path, val){
+  const ks = path.split("."); let o = obj;
+  for (let i=0;i<ks.length-1;i++) o = o[ks[i]];
+  o[ks[ks.length-1]] = val;
+}
+
+function onField(e){
+  const inp = e.target; if (!inp.dataset || !inp.dataset.path) return;
+  let v = inp.type==="checkbox" ? inp.checked : inp.value;
+  if (inp.dataset.num !== undefined) v = inp.value==="" ? null : Number(inp.value);
+  setPath(draft, inp.dataset.path, v);
+  dirty = true; $("#saveMsg").className="msg"; $("#saveMsg").textContent="You have unsaved changes.";
+  if (inp.dataset.redraw !== undefined) drawEditor();
+}
+$("#adminBody").addEventListener("input", onField);
+$("#adminBody").addEventListener("change", e=>{ if (e.target.tagName==="SELECT" || e.target.type==="checkbox") onField(e); });
+
+function cleanDraft(){
+  const items = draft.items.map(it=>({ id:it.id, name:(it.name||"").trim()||"Untitled item", note:(it.note||"").trim(),
+    options:(it.options||[]).filter(o=>(o.label||"").trim()).map(o=>({label:o.label.trim(), price:hasPrice(o.price)?Number(o.price):null})) }))
+    .filter(it=>it.options.length);
+  const services = draft.services.filter(s=>(s.title||"").trim()).map(s=>({ icon: ICONS[s.icon]?s.icon:"sparkle", title:s.title.trim(), text:(s.text||"").trim() }));
+  return { items, services, notice:{ on:!!draft.notice.on, text:(draft.notice.text||"").trim() },
+           contact:{ whatsapp:digits(draft.contact.whatsapp), call:digits(draft.contact.call) } };
+}
+
+$("#adminBody").addEventListener("click", async e=>{
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  e.preventDefault();
+  const act = b.dataset.act, i = +b.dataset.i, list = b.dataset.list;
+  const change = () => { dirty = true; drawEditor(); };
+  if (act==="tab"){ tab = b.dataset.tab; drawEditor(); $("#admin").scrollTop = 0; return; }
+  if (act==="addopt"){ draft.items[i].options.push({label:"Per piece", price:null}); change(); }
+  if (act==="delopt"){ draft.items[i].options.splice(+b.dataset.j,1); change(); }
+  if (act==="del" && confirm("Remove this?")){ draft[list].splice(i,1); change(); }
+  if (act==="up" && i>0){ const L=draft[list]; [L[i-1],L[i]]=[L[i],L[i-1]]; change(); }
+  if (act==="down" && i<draft[list].length-1){ const L=draft[list]; [L[i+1],L[i]]=[L[i],L[i+1]]; change(); }
+  if (act==="additem"){ draft.items.push({id:"item"+Date.now(), name:"New item", note:"", options:[{label:"Per piece", price:null}]}); change(); $("#admin").scrollTop = $("#admin").scrollHeight; }
+  if (act==="addsvc"){ draft.services.push({icon:"sparkle", title:"New service", text:""}); change(); $("#admin").scrollTop = $("#admin").scrollHeight; }
+  if (act==="logout"){ if (dirty && !confirm("You have changes that are not saved. Log out anyway?")) return; dirty=false; if (fb) await fb.auth.signOut(); else sessionStorage.removeItem("papadam_admin"); renderLogin(); }
+  if (act==="save"){
+    const m = $("#saveMsg"), data = cleanDraft();
+    if (data.contact.whatsapp.length < 10 || data.contact.call.length < 10){ m.className="msg err"; m.textContent="Check the phone numbers in Contact numbers."; return; }
+    try{ b.disabled = true; m.className="msg"; m.textContent="Saving..."; await saveSite(data); draft = clone(site); dirty = false; drawEditor(); $("#saveMsg").className="msg ok"; $("#saveMsg").textContent="Saved. Your website is updated."; }
+    catch(err){ m.className="msg err"; m.textContent="Could not save. Check your connection or Firebase rules."; console.error(err); }
+    finally{ b.disabled = false; }
+  }
+});
+
+/* ===================== START ===================== */
+(async function start(){
+  renderAll();
+  await initFirebase();
+  if (fb) await new Promise(r=>{ const u = fb.auth.onAuthStateChanged(()=>{ u(); r(); }); });
+  await loadSite();
+  renderAll();
+  if (location.hash==="#admin") openAdmin();
+})();
+</script>
+</body>
+</html>
