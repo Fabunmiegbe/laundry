@@ -573,25 +573,63 @@ async function initFirebase(){
     const base = "https://www.gstatic.com/firebasejs/10.12.2/";
     await loadScript(base+"firebase-app-compat.js");
     await loadScript(base+"firebase-auth-compat.js");
-    await loadScript(base+"firebase-firestore-compat.js");
     firebase.initializeApp(CONFIG.firebase);
-    const db = firebase.firestore();
-    // Long polling works on networks, VPNs and browsers that block Firestore's default connection.
-    try{ db.settings({ experimentalForceLongPolling: true, merge: true }); }catch(e){ console.warn(e); }
-    fb = { auth: firebase.auth(), db };
+    fb = { auth: firebase.auth() };
   }catch(e){ console.warn("Firebase failed to load, using local mode", e); fb = null; }
 }
 
-function withTimeout(promise, ms){
-  return Promise.race([promise, new Promise((_,rej)=>setTimeout(()=>rej({ code:"timeout" }), ms))]);
+/* Firestore over plain HTTPS (REST). Works through VPNs and strict browsers. */
+const FS_DOC = () => `https://firestore.googleapis.com/v1/projects/${CONFIG.firebase.projectId}/databases/(default)/documents/site/prices`;
+
+function toFS(v){
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === "string") return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: v.length ? { values: v.map(toFS) } : {} };
+  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k,x]) => [k, toFS(x)])) } };
+}
+function fromFS(v){
+  if (!v) return null;
+  if ("nullValue" in v) return null;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return Number(v.doubleValue);
+  if ("stringValue" in v) return v.stringValue;
+  if ("timestampValue" in v) return v.timestampValue;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(fromFS);
+  if ("mapValue" in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k,x]) => [k, fromFS(x)]));
+  return null;
+}
+
+async function fsFetch(url, opts = {}, ms = 15000){
+  const ctrl = new AbortController(); const t = setTimeout(()=>ctrl.abort(), ms);
+  try{
+    const res = await fetch(url, { ...opts, signal: ctrl.signal, cache: "no-store" });
+    let body = null; try{ body = await res.json(); }catch(e){}
+    return { res, body };
+  }catch(e){
+    throw { code: e.name==="AbortError" ? "timeout" : "network", message: String(e.message||e) };
+  }finally{ clearTimeout(t); }
+}
+
+function fsError(res, body){
+  const msg = (body && body.error && body.error.message) || ("HTTP " + res.status);
+  if (res.status === 403 || res.status === 401) return { code: "permission-denied", message: msg };
+  if (res.status === 404 && /database/i.test(msg)) return { code: "not-found", message: msg };
+  return { code: "http-" + res.status, message: msg };
 }
 
 async function loadSite(){
   if (fb){
     try{
-      const snap = await withTimeout(fb.db.collection("site").doc("prices").get({ source: "server" }), 12000);
-      if (snap.exists){ site = normalise(snap.data()); updatedAt = snap.data().updatedAt || null; }
-    }catch(e){ console.warn(e); }
+      const { res, body } = await fsFetch(FS_DOC() + "?key=" + CONFIG.firebase.apiKey, {}, 12000);
+      if (res.ok && body && body.fields){
+        const d = fromFS({ mapValue: { fields: body.fields } });
+        site = normalise(d); updatedAt = d.updatedAt || null;
+      } else if (!res.ok && res.status !== 404) console.warn("Load failed", fsError(res, body));
+      else if (res.status === 404 && body && /database/i.test(body.error && body.error.message || "")) console.warn("Load failed", fsError(res, body));
+    }catch(e){ console.warn("Load failed", e); }
   } else {
     try{ const raw = localStorage.getItem(LS_KEY); if (raw){ const d = JSON.parse(raw); site = normalise(d); updatedAt = d.updatedAt||null; } }catch(e){}
   }
@@ -599,8 +637,17 @@ async function loadSite(){
 
 async function saveSite(data){
   const payload = { ...data, updatedAt: new Date().toISOString() };
-  if (fb) await withTimeout(fb.db.collection("site").doc("prices").set(payload), 15000);
-  else localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  if (fb){
+    const user = fb.auth.currentUser;
+    if (!user) throw { code: "signed-out", message: "Not signed in" };
+    const token = await user.getIdToken();
+    const { res, body } = await fsFetch(FS_DOC(), {
+      method: "PATCH",
+      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: toFS(payload).mapValue.fields })
+    });
+    if (!res.ok) throw fsError(res, body);
+  } else localStorage.setItem(LS_KEY, JSON.stringify(payload));
   site = normalise(payload); updatedAt = payload.updatedAt; cart = {};
   renderAll();
 }
@@ -892,10 +939,11 @@ $("#adminBody").addEventListener("click", async e=>{
     try{ b.disabled = true; m.className="msg"; m.textContent="Saving..."; await saveSite(data); draft = clone(site); dirty = false; drawEditor(); $("#saveMsg").className="msg ok"; $("#saveMsg").textContent="Saved. Your website is updated."; }
     catch(err){
       m.className="msg err";
-      m.textContent = err.code==="timeout" ? "Could not reach the database. Turn off VPN or data saver, check your internet, then try again."
-        : err.code==="permission-denied" ? "Firebase blocked this save. Check that your Firestore rules use your admin email and are published."
-        : err.code==="not-found" ? "Firestore database not found. Create a (default) Firestore database in Firebase."
-        : "Could not save (" + (err.code||"error") + "). Please try again.";
+      m.textContent = (err.code==="timeout" || err.code==="network") ? "Could not reach firestore.googleapis.com. Your VPN or browser is blocking it. Try another VPN server or Chrome."
+        : err.code==="permission-denied" ? "Firebase blocked this save. Check that your Firestore rules use your admin email and are published. (" + err.message + ")"
+        : err.code==="not-found" ? "No (default) Firestore database found. (" + err.message + ")"
+        : err.code==="signed-out" ? "You were signed out. Please sign in again."
+        : "Could not save: " + (err.message || err.code || "unknown error");
       console.error(err);
     }
     finally{ b.disabled = false; }
