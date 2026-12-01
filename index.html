@@ -2,20 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Papadam Laundry | Clean, Fresh, Reliable</title>
 <meta name="description" content="Papadam Laundry: washing and ironing, starched agbada and native wear, suits, bedsheets, duvets, curtains and special fabrics. See our prices and order on WhatsApp: 07042207077. Calls: 08146236200.">
 <meta property="og:title" content="Papadam Laundry | Fresh Clothes, Happier Days">
 <meta property="og:description" content="Quality laundry care you can trust. See our prices and send your order on WhatsApp.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0B2A66">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Papadam">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='8' width='44' height='48' rx='8' fill='%230B2A66'/%3E%3Ccircle cx='32' cy='36' r='13' fill='white'/%3E%3Cpath d='M19 38c6-4 11 3 26-2v3a13 13 0 0 1-26 0z' fill='%231E9BF0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <!--
   PAPADAM LAUNDRY WEBSITE
-  Single file. Upload as index.html to GitHub, import to Vercel. No build step.
+  Upload ALL these files to the ROOT of your GitHub repo (no folders), then deploy on Vercel:
+    index.html, manifest.json, sw.js, icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png, vercel.json
+  The extra files make the site installable as an app on Android and iPhone.
 
   HOW PRICE UPDATES WORK
   1. Without Firebase (default): the admin page saves prices only on the device you edit from.
@@ -30,10 +38,18 @@
             match /databases/{db}/documents {
               match /site/prices {
                 allow read: if true;
-                allow write: if request.auth != null;
+                allow write: if request.auth != null
+                  && request.auth.token.email == "YOUR-ADMIN-EMAIL@gmail.com"
+                  && request.resource.data.keys().hasOnly(['items','services','notice','contact','updatedAt'])
+                  && request.resource.data.items is list
+                  && request.resource.data.items.size() <= 150;
+              }
+              match /{document=**} {
+                allow read, write: if false;
               }
             }
           }
+     d. Authentication > Settings > User actions: untick "Enable create (sign-up)".
   Admin page: open yoursite.com/#admin
 -->
 <style>
@@ -228,6 +244,67 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
 .preview-ic{width:44px;height:44px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center}
 .preview-ic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:600px){.svc-ed{grid-template-columns:1fr}footer .dev-credit{flex-direction:column;align-items:flex-start}}
+
+/* ============ APP MODE (phones) ============ */
+html{-webkit-tap-highlight-color:transparent}
+.app-actions{display:none;gap:.5rem;align-items:center}
+.round-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sky-soft);color:var(--navy)}
+.round-btn svg{width:21px;height:21px}
+.round-btn.wa{background:var(--green);color:#fff}
+.install-btn[hidden],[data-install][hidden]{display:none!important}
+.tabbar{display:none}
+.install-card-wrap{padding:0 0 1.5rem;background:var(--sky-soft)}
+.install-card-wrap[hidden]{display:none!important}
+.install-card{position:relative;display:flex;align-items:center;gap:.9rem;background:#fff;border-radius:20px;padding:1rem 2.4rem 1rem 1rem;box-shadow:0 12px 30px -16px rgba(11,42,102,.35)}
+.install-card img{border-radius:14px;flex-shrink:0}
+.install-card b{display:block;color:var(--navy)}
+.install-card span{display:block;font-size:.85rem;color:var(--muted);line-height:1.35}
+.install-card .btn{padding:.6rem 1.1rem;font-size:.9rem;flex-shrink:0}
+.install-card .x{position:absolute;top:6px;right:8px;width:30px;height:30px;font-size:1.3rem;color:var(--muted)}
+.sheet-bg{position:fixed;inset:0;background:rgba(8,20,45,.5);z-index:90;display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg[hidden]{display:none}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:.7rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));animation:up .25s ease}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.grab{width:42px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 1rem}
+.sheet-head{display:flex;gap:.9rem;align-items:center;margin-bottom:1rem}
+.sheet-head img{border-radius:13px}
+.sheet-head b{display:block;color:var(--navy);font-size:1.08rem}
+.sheet-head span{font-size:.86rem;color:var(--muted)}
+.sheet-steps{list-style:none;counter-reset:st;margin-bottom:1.2rem}
+.sheet-steps li{counter-increment:st;display:flex;gap:.8rem;align-items:flex-start;padding:.75rem 0;border-top:1px solid var(--line);font-size:.95rem}
+.sheet-steps li::before{content:counter(st);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;display:flex;align-items:center;justify-content:center}
+.sheet-steps .ico{display:inline-flex;vertical-align:middle;width:22px;height:22px;color:var(--sky)}
+.sheet-steps .ico svg{width:22px;height:22px}
+
+@media (max-width:860px){
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  header{padding-top:env(safe-area-inset-top)}
+  .nav{height:62px}
+  .menu-btn,.nav-links{display:none!important}
+  .app-actions{display:flex}
+  body[data-v] [data-tab]{display:none}
+  body[data-v="home"] [data-tab~="home"],
+  body[data-v="prices"] [data-tab~="prices"],
+  body[data-v="services"] [data-tab~="services"],
+  body[data-v="contact"] [data-tab~="contact"]{display:block;animation:fadein .22s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  body[data-v] .install-card-wrap[hidden]{display:none!important}
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:14px;font-size:.72rem;font-weight:700;color:var(--muted)}
+  .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar a[aria-current="page"]{color:var(--navy)}
+  .tabbar a[aria-current="page"] svg{stroke:var(--navy);background:var(--sky-soft);border-radius:999px;padding:3px 14px;width:52px;height:30px;box-sizing:border-box}
+  .tabbar a:not([aria-current="page"]) svg{height:30px;padding:3px 0;box-sizing:border-box}
+  .orderbar{bottom:calc(78px + env(safe-area-inset-bottom))}
+  section{padding:2.2rem 0 2.6rem}
+  .hero-grid{padding:1.8rem 20px 2.4rem}
+  .services,.prices{min-height:calc(100vh - 140px)}
+  .contact{padding-top:2.4rem}
+  footer{padding-bottom:1.6rem}
+  .pcard,.svc,.how{border-radius:20px}
+  .btn{min-height:46px}
+}
+@media (display-mode:standalone){[data-install]{display:none!important}.install-card-wrap{display:none!important}}
 </style>
 </head>
 <body>
@@ -239,19 +316,24 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
       <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="6" width="44" height="50" rx="9" fill="#0B2A66"/><rect x="16" y="12" width="14" height="4" rx="2" fill="#fff"/><circle cx="41" cy="14" r="2.4" fill="#fff"/><circle cx="47" cy="14" r="2.4" fill="#fff"/><circle cx="32" cy="36" r="13" fill="#fff"/><path d="M19 38c6-4 11 3 26-2v1a13 13 0 0 1-26 1z" fill="#1E9BF0"/><path d="M4 50c14 6 32 6 52-8-6 14-26 20-44 16C8 57 5 54 4 50z" fill="#1E9BF0"/></svg>
       <span class="brand-name"><b>Papadam</b><small>LAUNDRY</small></span>
     </a>
+    <div class="app-actions">
+      <button class="round-btn install-btn" data-install hidden aria-label="Install app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+      <a class="round-btn wa" data-wa="" href="https://wa.me/2347042207077" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.7-1.3 1.3-1.9 1.4-.5 0-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.4.1.1.1.8-.1 1.5z"/></svg></a>
+    </div>
     <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <nav class="nav-links" id="navLinks">
       <a href="#services">Services</a>
       <a href="#prices">Prices</a>
       <a href="#how">How it works</a>
       <a href="#contact">Contact</a>
+      <button class="btn btn-ghost install-btn" data-install hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Install app</button>
       <a class="btn btn-wa" data-wa="" href="https://wa.me/2347042207077" target="_blank" rel="noopener">WhatsApp us</a>
     </nav>
   </div>
 </header>
 
 <main id="top">
-  <section class="hero" style="padding:0">
+  <section class="hero" id="home" data-tab="home" style="padding:0">
     <span class="bubble" style="width:90px;height:90px;left:-30px;top:60px"></span>
     <span class="bubble" style="width:40px;height:40px;left:46%;top:40px"></span>
     <span class="bubble" style="width:130px;height:130px;right:-50px;bottom:-40px"></span>
@@ -277,7 +359,18 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
     </div>
   </section>
 
-  <section class="services" id="services">
+  <section class="install-card-wrap" data-tab="home" id="installCard" hidden>
+    <div class="wrap">
+      <div class="install-card">
+        <img src="icon-192.png" alt="" width="56" height="56">
+        <div><b>Get the Papadam app</b><span>Add it to your home screen. Check prices and order in one tap.</span></div>
+        <button class="btn btn-primary" data-install>Install</button>
+        <button class="x" id="installDismiss" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="services" id="services" data-tab="services">
     <div class="wrap">
       <span class="eyebrow">Our services</span>
       <h2>Every fabric, handled with care</h2>
@@ -286,7 +379,7 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
     </div>
   </section>
 
-  <section class="prices" id="prices">
+  <section class="prices" id="prices" data-tab="prices">
     <div class="wrap">
       <div class="prices-head">
         <div>
@@ -301,7 +394,7 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
     </div>
   </section>
 
-  <section id="how">
+  <section id="how" data-tab="home">
     <div class="wrap">
       <span class="eyebrow">How it works</span>
       <h2>Three easy steps</h2>
@@ -313,7 +406,7 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
     </div>
   </section>
 
-  <section class="contact" id="contact">
+  <section class="contact" id="contact" data-tab="contact">
     <span class="bubble" style="width:160px;height:160px;right:-40px;top:-40px;opacity:.5"></span>
     <div class="wrap contact-grid">
       <div>
@@ -340,7 +433,7 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
   </section>
 </main>
 
-<footer>
+<footer data-tab="contact">
   <div class="wrap dev-credit">
     <div><b>Need a website like this?</b><span>DM for negotiation. Sites built for businesses of any size.</span></div>
     <a class="btn btn-wa" id="devLink" href="#" target="_blank" rel="noopener">DM on WhatsApp</a>
@@ -356,6 +449,22 @@ select{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-rad
   <div class="acts">
     <button class="clear" id="obClear">Clear</button>
     <a class="btn btn-wa" id="obSend" href="#" target="_blank" rel="noopener">Send order</a>
+  </div>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="App navigation">
+  <a href="#home" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg><span>Home</span></a>
+  <a href="#prices" data-go="prices"><svg viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg><span>Prices</span></a>
+  <a href="#services" data-go="services"><svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z"/></svg><span>Services</span></a>
+  <a href="#contact" data-go="contact"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span>Contact</span></a>
+</nav>
+
+<div class="sheet-bg" id="sheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div class="sheet-head"><img src="icon-192.png" alt="" width="52" height="52"><div><b id="sheetTitle">Install Papadam Laundry</b><span>Free. Works like an app on your phone.</span></div></div>
+    <ol class="sheet-steps" id="sheetSteps"></ol>
+    <button class="btn btn-primary" id="sheetClose" style="width:100%">Got it</button>
   </div>
 </div>
 
@@ -743,6 +852,78 @@ $("#adminBody").addEventListener("click", async e=>{
     finally{ b.disabled = false; }
   }
 });
+
+/* ===================== APP VIEWS (phones) ===================== */
+const VIEW_OF = { top:"home", home:"home", how:"home", services:"services", prices:"prices", contact:"contact" };
+const appMQ = matchMedia("(max-width:860px)");
+function showView(v, anchor){
+  document.body.dataset.v = v;
+  document.querySelectorAll("#tabbar a").forEach(a => a.dataset.go===v ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  const target = anchor && anchor!=="home" && anchor!=="top" && anchor!==v ? document.getElementById(anchor) : null;
+  if (target) target.scrollIntoView(); else window.scrollTo(0,0);
+}
+document.addEventListener("click", e=>{
+  const a = e.target.closest('a[href^="#"]'); if (!a) return;
+  const id = a.getAttribute("href").slice(1);
+  if (!(id in VIEW_OF) || !appMQ.matches) return;
+  e.preventDefault();
+  showView(VIEW_OF[id], id);
+  history.replaceState(null, "", "#"+VIEW_OF[id]);
+});
+showView(VIEW_OF[location.hash.slice(1)] || "home");
+
+/* ===================== INSTALL (Android + iPhone) ===================== */
+let installEvt = null;
+const ua = navigator.userAgent;
+const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const SHARE_ICO = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg></span>';
+const PLUS_ICO = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>';
+const MENU_ICO = '<span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>';
+let dismissed = false; try{ dismissed = localStorage.getItem("papadam_install_x")==="1"; }catch(e){}
+
+function refreshInstallUI(){
+  const show = !isStandalone();
+  document.querySelectorAll("[data-install]").forEach(b => b.hidden = !show);
+  $("#installCard").hidden = !show || dismissed;
+}
+function openSheet(steps){ $("#sheetSteps").innerHTML = steps.map(s=>`<li><span>${s}</span></li>`).join(""); $("#sheetBg").hidden = false; }
+function closeSheet(){ $("#sheetBg").hidden = true; }
+$("#sheetClose").addEventListener("click", closeSheet);
+$("#sheetBg").addEventListener("click", e=>{ if (e.target.id==="sheetBg") closeSheet(); });
+$("#installDismiss").addEventListener("click", ()=>{ dismissed = true; try{ localStorage.setItem("papadam_install_x","1"); }catch(e){} refreshInstallUI(); });
+
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; refreshInstallUI(); });
+window.addEventListener("appinstalled", ()=>{ installEvt = null; dismissed = true; refreshInstallUI(); closeSheet(); });
+
+document.addEventListener("click", async e=>{
+  const b = e.target.closest("[data-install]"); if (!b) return;
+  e.preventDefault();
+  if (installEvt){ installEvt.prompt(); try{ await installEvt.userChoice; }catch(err){} installEvt = null; return; }
+  if (isIOS){
+    const safari = /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
+    openSheet(safari ? [
+      `Tap the Share button ${SHARE_ICO} at the bottom of Safari.`,
+      `Scroll down and tap <b>Add to Home Screen</b> ${PLUS_ICO}.`,
+      `Tap <b>Add</b>. Papadam Laundry will appear on your home screen like any other app.`
+    ] : [
+      `Tap the Share button ${SHARE_ICO} next to the address bar.`,
+      `Tap <b>Add to Home Screen</b> ${PLUS_ICO}. If you don't see it, open this page in Safari.`,
+      `Tap <b>Add</b>. The app icon will appear on your home screen.`
+    ]);
+  } else {
+    openSheet([
+      `Open your browser menu ${MENU_ICO} at the top right.`,
+      `Tap <b>Install app</b> or <b>Add to Home screen</b>.`,
+      `Tap <b>Install</b>. Papadam Laundry will appear with your other apps.`
+    ]);
+  }
+});
+refreshInstallUI();
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(err=>console.warn("SW", err)));
+}
 
 /* ===================== START ===================== */
 (async function start(){
