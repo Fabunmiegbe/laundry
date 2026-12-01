@@ -39,7 +39,7 @@
               match /site/prices {
                 allow read: if true;
                 allow write: if request.auth != null
-                  && request.auth.token.email == "YOUR-ADMIN-EMAIL@gmail.com"
+                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
                   && request.resource.data.keys().hasOnly(['items','services','notice','contact','updatedAt'])
                   && request.resource.data.items is list
                   && request.resource.data.items.size() <= 150;
@@ -493,7 +493,7 @@ const CONFIG = {
   adminPin: "papadam2026",
   // Emails allowed into the admin page (Google or email/password). Leave empty to allow any signed-in user.
   // Your Firestore rules are what really protect the data, so keep the same email there.
-  adminEmails: [],
+  adminEmails: ["adegokeolokesusi@gmail.com"],
   // "Need a website like this?" button in the footer. Change the number to your own if needed.
   developer: {
     whatsapp: "07042207077",
@@ -575,14 +575,21 @@ async function initFirebase(){
     await loadScript(base+"firebase-auth-compat.js");
     await loadScript(base+"firebase-firestore-compat.js");
     firebase.initializeApp(CONFIG.firebase);
-    fb = { auth: firebase.auth(), db: firebase.firestore() };
+    const db = firebase.firestore();
+    // Long polling works on networks, VPNs and browsers that block Firestore's default connection.
+    try{ db.settings({ experimentalForceLongPolling: true, merge: true }); }catch(e){ console.warn(e); }
+    fb = { auth: firebase.auth(), db };
   }catch(e){ console.warn("Firebase failed to load, using local mode", e); fb = null; }
+}
+
+function withTimeout(promise, ms){
+  return Promise.race([promise, new Promise((_,rej)=>setTimeout(()=>rej({ code:"timeout" }), ms))]);
 }
 
 async function loadSite(){
   if (fb){
     try{
-      const snap = await fb.db.collection("site").doc("prices").get();
+      const snap = await withTimeout(fb.db.collection("site").doc("prices").get({ source: "server" }), 12000);
       if (snap.exists){ site = normalise(snap.data()); updatedAt = snap.data().updatedAt || null; }
     }catch(e){ console.warn(e); }
   } else {
@@ -592,7 +599,7 @@ async function loadSite(){
 
 async function saveSite(data){
   const payload = { ...data, updatedAt: new Date().toISOString() };
-  if (fb) await fb.db.collection("site").doc("prices").set(payload);
+  if (fb) await withTimeout(fb.db.collection("site").doc("prices").set(payload), 15000);
   else localStorage.setItem(LS_KEY, JSON.stringify(payload));
   site = normalise(payload); updatedAt = payload.updatedAt; cart = {};
   renderAll();
@@ -883,7 +890,14 @@ $("#adminBody").addEventListener("click", async e=>{
     const m = $("#saveMsg"), data = cleanDraft();
     if (data.contact.whatsapp.length < 10 || data.contact.call.length < 10){ m.className="msg err"; m.textContent="Check the phone numbers in Contact numbers."; return; }
     try{ b.disabled = true; m.className="msg"; m.textContent="Saving..."; await saveSite(data); draft = clone(site); dirty = false; drawEditor(); $("#saveMsg").className="msg ok"; $("#saveMsg").textContent="Saved. Your website is updated."; }
-    catch(err){ m.className="msg err"; m.textContent="Could not save. Check your connection or Firebase rules."; console.error(err); }
+    catch(err){
+      m.className="msg err";
+      m.textContent = err.code==="timeout" ? "Could not reach the database. Turn off VPN or data saver, check your internet, then try again."
+        : err.code==="permission-denied" ? "Firebase blocked this save. Check that your Firestore rules use your admin email and are published."
+        : err.code==="not-found" ? "Firestore database not found. Create a (default) Firestore database in Firebase."
+        : "Could not save (" + (err.code||"error") + "). Please try again.";
+      console.error(err);
+    }
     finally{ b.disabled = false; }
   }
 });
