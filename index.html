@@ -188,6 +188,9 @@ label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:.
 input,textarea{width:100%;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
 input:focus,textarea:focus{outline:none;border-color:var(--sky)}
 .login .btn{width:100%;margin-top:1.2rem}
+.gbtn{gap:.7rem;box-shadow:inset 0 0 0 1.5px var(--line)!important;color:var(--ink)!important}
+.or{display:flex;align-items:center;gap:.7rem;margin:1.2rem 0 .2rem;color:var(--muted);font-size:.82rem}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .msg{margin-top:.8rem;font-size:.9rem;font-weight:600}
 .msg.err{color:#C62828}.msg.ok{color:var(--green)}
 .mode-note{background:#FFF7E0;border:1px solid #F2D58A;color:#6B5200;padding:.8rem 1rem;border-radius:12px;font-size:.88rem;margin-bottom:1.2rem}
@@ -488,6 +491,9 @@ const CONFIG = {
   },
   // Used only if Firebase fails to load (testing mode).
   adminPin: "papadam2026",
+  // Emails allowed into the admin page (Google or email/password). Leave empty to allow any signed-in user.
+  // Your Firestore rules are what really protect the data, so keep the same email there.
+  adminEmails: [],
   // "Need a website like this?" button in the footer. Change the number to your own if needed.
   developer: {
     whatsapp: "07042207077",
@@ -686,7 +692,7 @@ $("#yr").textContent = new Date().getFullYear();
 let draft = null, tab = "items", dirty = false;
 const TABS = [["items","Prices"],["services","Services"],["notice","Announcement"],["contact","Contact numbers"]];
 const isLocalAuthed = () => { try{ return sessionStorage.getItem("papadam_admin")==="1"; }catch(e){ return false; } };
-const isAuthed = () => fb ? !!fb.auth.currentUser : isLocalAuthed();
+const isAuthed = () => fb ? (!!fb.auth.currentUser && allowedAdmin(fb.auth.currentUser)) : isLocalAuthed();
 
 function openAdmin(){ $("#admin").classList.add("open"); document.body.style.overflow="hidden"; isAuthed() ? startEditor() : renderLogin(); }
 function closeAdmin(){ $("#admin").classList.remove("open"); document.body.style.overflow=""; }
@@ -697,21 +703,50 @@ $("#adminClose").addEventListener("click", e=>{
 });
 window.addEventListener("hashchange", ()=> location.hash==="#admin" ? openAdmin() : closeAdmin());
 
-function renderLogin(){
+function allowedAdmin(user){
+  const list = (CONFIG.adminEmails||[]).map(x=>x.toLowerCase().trim()).filter(Boolean);
+  return !list.length || (user && user.email && list.includes(user.email.toLowerCase()));
+}
+async function afterSignIn(m){
+  const u = fb && fb.auth.currentUser;
+  if (fb && !allowedAdmin(u)){ await fb.auth.signOut(); m.textContent = "This account is not allowed to manage the website."; return; }
+  startEditor();
+}
+function renderLogin(msg){
   $("#adminBody").innerHTML = `
     <form class="login" id="loginForm">
       <h2>Admin login</h2>
       <p class="lead" style="font-size:.92rem">Sign in to update your website.</p>
-      ${fb ? `<label for="em">Email</label><input id="em" type="email" required autocomplete="username">
+      ${fb ? `<button type="button" class="btn btn-ghost gbtn" id="gBtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.5 0 20.1 0 24s1 7.5 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg> Sign in with Google</button>
+              <div class="or"><span>or use email</span></div>
+              <label for="em">Email</label><input id="em" type="email" required autocomplete="username">
               <label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">`
            : `<label for="pw">Admin PIN</label><input id="pw" type="password" required autocomplete="current-password">`}
       <button class="btn btn-primary" type="submit">Sign in</button>
-      <p class="msg err" id="loginMsg"></p>
+      <p class="msg err" id="loginMsg">${msg ? esc(msg) : ""}</p>
     </form>`;
+  const m = $("#loginMsg");
+  if (fb) $("#gBtn").addEventListener("click", async ()=>{
+    m.textContent = "";
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    try{ await fb.auth.signInWithPopup(provider); await afterSignIn(m); }
+    catch(err){
+      if (err.code==="auth/popup-blocked" || err.code==="auth/operation-not-supported-in-this-environment"){
+        try{ await fb.auth.signInWithRedirect(provider); return; }catch(e2){ err = e2; }
+      }
+      if (err.code==="auth/popup-closed-by-user" || err.code==="auth/cancelled-popup-request") return;
+      m.textContent = err.code==="auth/unauthorized-domain" ? "Add this website's domain in Firebase > Authentication > Settings > Authorized domains."
+        : err.code==="auth/operation-not-allowed" ? "Turn on Google in Firebase > Authentication > Sign-in method."
+        : err.code==="auth/admin-restricted-operation" ? "New accounts are blocked. Turn sign-up back on in Firebase for a moment, sign in once, then turn it off."
+        : "Google sign-in failed. Please try again.";
+      console.error(err);
+    }
+  });
   $("#loginForm").addEventListener("submit", async e=>{
-    e.preventDefault(); const m = $("#loginMsg"); m.textContent = "";
+    e.preventDefault(); m.textContent = "";
     try{
-      if (fb){ await fb.auth.signInWithEmailAndPassword($("#em").value.trim(), $("#pw").value); }
+      if (fb){ await fb.auth.signInWithEmailAndPassword($("#em").value.trim(), $("#pw").value); return afterSignIn(m); }
       else if ($("#pw").value === CONFIG.adminPin){ sessionStorage.setItem("papadam_admin","1"); }
       else throw new Error("Wrong PIN");
       startEditor();
@@ -929,7 +964,10 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
 (async function start(){
   renderAll();
   await initFirebase();
-  if (fb) await new Promise(r=>{ const u = fb.auth.onAuthStateChanged(()=>{ u(); r(); }); });
+  if (fb){
+    try{ await fb.auth.getRedirectResult(); }catch(e){ console.warn(e); }
+    await new Promise(r=>{ const u = fb.auth.onAuthStateChanged(()=>{ u(); r(); }); });
+  }
   await loadSite();
   renderAll();
   if (location.hash==="#admin") openAdmin();
