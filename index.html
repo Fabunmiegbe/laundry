@@ -1013,7 +1013,9 @@ const MENU_ICO = '<span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"
 let dismissed = false; try{ dismissed = localStorage.getItem("papadam_install_x")==="1"; }catch(e){}
 
 function refreshInstallUI(){
-  const show = !isStandalone();
+  // Android and computers: show the button only when the phone is ready to install in one tap.
+  // iPhone: Apple has no one-tap install, so the button shows the short Add to Home Screen steps.
+  const show = !isStandalone() && (isIOS || !!installEvt);
   document.querySelectorAll("[data-install]").forEach(b => b.hidden = !show);
   $("#installCard").hidden = !show || dismissed;
 }
@@ -1040,12 +1042,6 @@ document.addEventListener("click", async e=>{
       `Tap the Share button ${SHARE_ICO} next to the address bar.`,
       `Tap <b>Add to Home Screen</b> ${PLUS_ICO}. If you don't see it, open this page in Safari.`,
       `Tap <b>Add</b>. The app icon will appear on your home screen.`
-    ]);
-  } else {
-    openSheet([
-      `Open your browser menu ${MENU_ICO} at the top right.`,
-      `Tap <b>Install app</b> or <b>Add to Home screen</b>.`,
-      `Tap <b>Install</b>. Papadam Laundry will appear with your other apps.`
     ]);
   }
 });
