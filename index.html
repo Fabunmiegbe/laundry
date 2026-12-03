@@ -1051,6 +1051,38 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
   window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(err=>console.warn("SW", err)));
 }
 
+/* ===================== INSTALL CHECK (open yoursite/?check=1) ===================== */
+if (new URLSearchParams(location.search).get("check") === "1"){
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;z-index:999;background:#fff;overflow:auto;padding:20px;font:16px/1.5 system-ui,sans-serif;color:#0E1B33";
+  box.innerHTML = '<h2 style="color:#0B2A66;margin-bottom:8px">Install check</h2><div id="chk"></div><p style="margin-top:16px"><a href="./" style="color:#1E9BF0;font-weight:700">Back to website</a></p>';
+  document.body.appendChild(box);
+  const out = box.querySelector("#chk");
+  const row = (ok, text) => { out.insertAdjacentHTML("beforeend", `<p style="margin:6px 0">${ok===true?"✅":ok===false?"❌":"ℹ️"} ${text}</p>`); };
+  (async()=>{
+    row(location.protocol==="https:", "Secure address (https)");
+    const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|Snapchat|TikTok/i.test(navigator.userAgent);
+    row(!inApp, inApp ? "This looks like an in-app browser (WhatsApp, Facebook, etc.). Open the link in Chrome." : "Opened in a normal browser");
+    row(!isStandalone(), isStandalone() ? "You are already inside the installed app." : "Not inside the installed app");
+    for (const f of ["manifest.json","sw.js","icon-192.png","icon-512.png"]){
+      try{ const r = await fetch(f, { cache:"no-store" }); row(r.ok, `${f} ${r.ok?"loads":"NOT FOUND (status "+r.status+")"}`); }
+      catch(e){ row(false, `${f} could not be loaded`); }
+    }
+    try{ const m = await (await fetch("manifest.json",{cache:"no-store"})).json(); row(true, `Manifest name: ${m.name}, display: ${m.display}`); }catch(e){ row(false, "Manifest is not valid"); }
+    try{ const reg = await navigator.serviceWorker.getRegistration(); row(!!reg, reg ? "Service worker is registered" : "Service worker is NOT registered"); }catch(e){ row(false, "Service worker not supported here"); }
+    row(null, "Waiting up to 6 seconds for your phone to offer installation...");
+    await new Promise(r=>setTimeout(r,6000));
+    row(!!installEvt, installEvt ? "Your phone IS offering installation. The Install app here button will show and work." : "Your phone is NOT offering installation. See the verdict below.");
+    const bad = out.innerHTML.includes("❌");
+    out.insertAdjacentHTML("beforeend", `<p style="margin-top:16px;padding:12px;border-radius:12px;background:#E6F4FE"><b>Verdict:</b> ${
+      installEvt ? "All good. Tap Install app here on the home page." :
+      bad ? "A file is missing or broken (see the red marks). Upload that file to the root of your GitHub repo, then check again." :
+      isStandalone() ? "You are inside the app already." :
+      inApp ? "Open the website in Chrome and check again." :
+      "Everything is in place, so Chrome is holding the pop-up back. This usually means the app is already installed on this phone (remove the old Papadam icon and try again), or you dismissed the pop-up before. Clear Chrome's site data for this website (Chrome menu > Settings > Site settings), then check again."}</p>`);
+  })();
+}
+
 /* ===================== START ===================== */
 (async function start(){
   renderAll();
