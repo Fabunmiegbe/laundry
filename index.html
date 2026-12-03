@@ -253,6 +253,8 @@ html{-webkit-tap-highlight-color:transparent}
 .app-actions{display:none;gap:.5rem;align-items:center}
 .round-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sky-soft);color:var(--navy)}
 .round-btn svg{width:21px;height:21px}
+.pill-install{background:var(--navy);color:#fff;font-weight:700;font-size:.8rem;padding:0 .9rem;height:38px;border-radius:999px;white-space:nowrap}
+@media (max-width:360px){.pill-install{font-size:.72rem;padding:0 .7rem}}
 .round-btn.wa{background:var(--green);color:#fff}
 .install-btn[hidden],[data-install][hidden]{display:none!important}
 .tabbar{display:none}
@@ -309,6 +311,36 @@ html{-webkit-tap-highlight-color:transparent}
 }
 @media (display-mode:standalone){[data-install]{display:none!important}.install-card-wrap{display:none!important}}
 </style>
+<script>
+/* Visit tracking (Google Analytics, from your Firebase project). Counts visits, QR scans, WhatsApp and call taps. */
+(function(){
+  var ID = "G-M0XYMPDZ7D";
+  // Owner visits are not counted. Open yoursite/?owner=1 once on each of your devices (or sign in to /#admin) to switch counting off there.
+  // Open yoursite/?owner=0 to switch it back on.
+  try{
+    var o = new URLSearchParams(location.search).get("owner");
+    if (o === "1") localStorage.setItem("papadam_owner", "1");
+    if (o === "0") localStorage.removeItem("papadam_owner");
+    if (localStorage.getItem("papadam_owner") === "1") window["ga-disable-" + ID] = true;
+  }catch(e){}
+  if (window["ga-disable-" + ID]) return;
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function(){ dataLayer.push(arguments); };
+  gtag("js", new Date());
+  gtag("config", ID);
+  var s = document.createElement("script"); s.async = true;
+  s.src = "https://www.googletagmanager.com/gtag/js?id=" + ID;
+  document.head.appendChild(s);
+  var q = new URLSearchParams(location.search);
+  if (q.get("utm_source") === "qr" || q.get("src") === "qr") gtag("event", "qr_scan", { source: q.get("utm_campaign") || "qr" });
+  document.addEventListener("click", function(e){
+    var a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
+    var href = a.getAttribute("href") || "";
+    if (href.indexOf("wa.me") > -1) gtag("event", "whatsapp_click");
+    else if (href.indexOf("tel:") === 0) gtag("event", "call_click");
+  });
+})();
+</script>
 </head>
 <body>
 
@@ -320,7 +352,7 @@ html{-webkit-tap-highlight-color:transparent}
       <span class="brand-name"><b>Papadam</b><small>LAUNDRY</small></span>
     </a>
     <div class="app-actions">
-      <button class="round-btn install-btn" data-install hidden aria-label="Install app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+      <button class="pill-install install-btn" data-install hidden>Install app here</button>
       <a class="round-btn wa" data-wa="" href="https://wa.me/2347042207077" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.7-1.3 1.3-1.9 1.4-.5 0-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.4.1.1.1.8-.1 1.5z"/></svg></a>
     </div>
     <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -809,7 +841,7 @@ function renderLogin(msg){
   });
 }
 
-function startEditor(){ draft = clone(site); dirty = false; drawEditor(); }
+function startEditor(){ try{ localStorage.setItem("papadam_owner","1"); window["ga-disable-G-M0XYMPDZ7D"] = true; }catch(e){} draft = clone(site); dirty = false; drawEditor(); }
 
 function moveBtns(list,i){
   return `<button class="link-btn" data-act="up" data-list="${list}" data-i="${i}" aria-label="Move up">↑</button>
