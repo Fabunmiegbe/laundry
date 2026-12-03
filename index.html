@@ -141,6 +141,17 @@ section{padding:5rem 0}
 .step button{width:38px;height:38px;border-radius:50%;font-size:1.25rem;font-weight:700;color:var(--navy)}
 .step button:hover{background:rgba(30,155,240,.18)}
 .step output{min-width:26px;text-align:center;font-weight:700}
+.paybox{margin-top:1.6rem;background:#fff;border:2px solid var(--navy);border-radius:var(--radius);padding:1.3rem;max-width:520px}
+.paybox[hidden]{display:none}
+.pay-title{display:block;color:var(--navy);font-size:1.15rem;margin-bottom:.4rem}
+.pay-total{margin-bottom:.8rem;color:var(--muted)}
+.pay-total strong{color:var(--navy);font-size:1.3rem}
+.pay-row{display:flex;justify-content:space-between;gap:1rem;padding:.65rem 0;border-top:1px solid var(--line)}
+.pay-row span{color:var(--muted)}
+.pay-row b{color:var(--ink);text-align:right}
+.pay-num{font-size:1.4rem;letter-spacing:.04em;color:var(--navy)!important}
+.paybox .btn{width:100%;margin-top:.9rem}
+.pay-note{margin-top:.8rem;font-size:.86rem;color:var(--muted)}
 .price-foot{margin-top:1.6rem;font-size:.9rem;color:var(--muted)}
 
 /* Order bar */
@@ -425,6 +436,15 @@ html{-webkit-tap-highlight-color:transparent}
         <p class="updated" id="updatedAt"></p>
       </div>
       <div class="price-grid" id="priceGrid" aria-live="polite"></div>
+      <div class="paybox" id="payBox" hidden>
+        <b class="pay-title">Payment details</b>
+        <p class="pay-total">Your total: <strong id="payTotal">₦0</strong></p>
+        <div class="pay-row"><span>Bank</span><b id="payBank"></b></div>
+        <div class="pay-row"><span>Account name</span><b id="payName"></b></div>
+        <div class="pay-row"><span>Account number</span><b class="pay-num" id="payNum"></b></div>
+        <button class="btn btn-primary" id="payCopy" type="button">Copy account number</button>
+        <p class="pay-note">After paying, send your receipt on WhatsApp together with your order.</p>
+      </div>
       <p class="price-foot">Have something not listed? Send us a message on WhatsApp and we will give you a price.</p>
     </div>
   </section>
@@ -526,6 +546,8 @@ const CONFIG = {
   // Emails allowed into the admin page (Google or email/password). Leave empty to allow any signed-in user.
   // Your Firestore rules are what really protect the data, so keep the same email there.
   adminEmails: ["adegokeolokesusi@gmail.com"],
+  // Payment details shown under the customer's order and added to their WhatsApp message.
+  payment: { accountNumber: "7042207077", accountName: "Temitope Fabunmi", bank: "Opay" },
   // "Need a website like this?" button in the footer. Change the number to your own if needed.
   developer: {
     whatsapp: "07042207077",
@@ -755,9 +777,20 @@ function renderCart(){
   $("#orderBar").classList.toggle("show", count>0);
   $("#obCount").textContent = count + (count===1?" item":" items");
   $("#obTotal").textContent = naira(total);
-  const msg = "Hello Papadam Laundry, I would like to place an order:\n\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\n\nEstimated total: ${naira(total)}`;
+  const P = CONFIG.payment;
+  const msg = "Hello Papadam Laundry, I would like to place an order:\n\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\n\nEstimated total: ${naira(total)}` + `\n\nI will pay to:\n${P.bank} | ${P.accountName} | ${P.accountNumber}`;
+  $("#payBox").hidden = count === 0;
+  $("#payTotal").textContent = naira(total);
+  $("#payBank").textContent = P.bank; $("#payName").textContent = P.accountName; $("#payNum").textContent = P.accountNumber;
   $("#obSend").href = waLink(site.contact.whatsapp, msg);
 }
+
+$("#payCopy").addEventListener("click", async ()=>{
+  const b = $("#payCopy"), n = CONFIG.payment.accountNumber;
+  try{ await navigator.clipboard.writeText(n); b.textContent = "Copied"; }
+  catch(e){ const t = document.createElement("textarea"); t.value = n; document.body.appendChild(t); t.select(); try{ document.execCommand("copy"); b.textContent = "Copied"; }catch(_){ b.textContent = "Long-press the number to copy"; } t.remove(); }
+  setTimeout(()=>{ b.textContent = "Copy account number"; }, 2000);
+});
 
 function renderAll(){ renderContact(); renderNotice(); renderServices(); renderMini(); renderPrices(); renderCart(); }
 
