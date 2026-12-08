@@ -36,13 +36,36 @@
           rules_version = '2';
           service cloud.firestore {
             match /databases/{db}/documents {
+              function isAdmin() {
+                return request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
+              }
               match /site/prices {
                 allow read: if true;
-                allow write: if request.auth != null
-                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
-                  && request.resource.data.keys().hasOnly(['items','services','notice','contact','updatedAt'])
+                allow write: if isAdmin()
+                  && request.resource.data.keys().hasOnly(['items','services','notice','contact','delivery','updatedAt'])
                   && request.resource.data.items is list
                   && request.resource.data.items.size() <= 150;
+              }
+              match /orders/{code} {
+                allow create: if code.matches('^PL-[A-Z2-9]{8}$')
+                  && request.resource.data.keys().hasOnly(['name','phone','mode','area','address','when','speed','lines','subtotal','expressFee','deliveryFee','total','createdAt'])
+                  && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                  && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+                  && request.resource.data.address is string && request.resource.data.address.size() <= 250
+                  && request.resource.data.lines is list && request.resource.data.lines.size() <= 100
+                  && request.resource.data.total is number
+                  && request.resource.data.createdAt == request.time;
+                allow read, update, delete: if isAdmin();
+              }
+              match /tracking/{code} {
+                allow get: if true;
+                allow list, update, delete: if isAdmin();
+                allow create: if code.matches('^PL-[A-Z2-9]{8}$')
+                  && request.resource.data.keys().hasOnly(['status','speed','readyBy','createdAt'])
+                  && request.resource.data.status == 'Sent'
+                  && request.resource.data.speed in ['standard','express']
+                  && request.resource.data.readyBy == ''
+                  && request.resource.data.createdAt == request.time;
               }
               match /{document=**} {
                 allow read, write: if false;
@@ -320,6 +343,21 @@ html{-webkit-tap-highlight-color:transparent}
   .pcard,.svc,.how{border-radius:20px}
   .btn{min-height:46px}
 }
+/* Checkout + tracking */
+#checkout .sheet{max-height:92vh;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.sum{margin:1rem 0;border-top:1px solid var(--line)}
+.sum .pay-row:first-child{border-top:0}
+.co-acts{display:grid;gap:.6rem}
+.track{background:var(--bg)}
+.track-form{display:flex;gap:.6rem;max-width:520px;margin-top:1rem}
+.track-form input{min-width:0;text-transform:uppercase}
+.track-card{max-width:520px;margin-top:1rem;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem}
+.track-steps{list-style:none;margin-top:.8rem}
+.track-steps li{padding:.4rem 0;color:var(--muted)}
+.track-steps li::before{content:"○ "}
+.track-steps li.done{color:var(--navy);font-weight:700}
+.track-steps li.done::before{content:"● ";color:var(--sky)}
 @media (display-mode:standalone){[data-install]{display:none!important}.install-card-wrap{display:none!important}}
 </style>
 <script>
@@ -371,6 +409,7 @@ html{-webkit-tap-highlight-color:transparent}
       <a href="#services">Services</a>
       <a href="#prices">Prices</a>
       <a href="#how">How it works</a>
+      <a href="#track">Track order</a>
       <a href="#contact">Contact</a>
       <button class="btn btn-ghost install-btn" data-install hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Install app</button>
       <a class="btn btn-wa" data-wa="" href="https://wa.me/2347042207077" target="_blank" rel="noopener">WhatsApp us</a>
@@ -390,6 +429,7 @@ html{-webkit-tap-highlight-color:transparent}
         <p>Washing, starching and ironing for everyday wear, native attire, suits and household fabrics. Check our prices, pick what you need and send your order straight to us on WhatsApp.</p>
         <div class="hero-ctas">
           <a class="btn btn-primary" href="#prices">See our prices</a>
+          <a class="btn btn-ghost" href="#track">Track order</a>
           <a class="btn btn-ghost" data-call href="tel:+2348146236200">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
             Call <span data-show="callPretty">0814 623 6200</span></a>
@@ -438,7 +478,7 @@ html{-webkit-tap-highlight-color:transparent}
       <div class="price-grid" id="priceGrid" aria-live="polite"></div>
       <div class="paybox" id="payBox" hidden>
         <b class="pay-title">Payment details</b>
-        <p class="pay-total">Your total: <strong id="payTotal">₦0</strong></p>
+        <p class="pay-total">Items total: <strong id="payTotal">₦0</strong></p>
         <div class="pay-row"><span>Bank</span><b id="payBank"></b></div>
         <div class="pay-row"><span>Account name</span><b id="payName"></b></div>
         <div class="pay-row"><span>Account number</span><b class="pay-num" id="payNum"></b></div>
@@ -458,6 +498,19 @@ html{-webkit-tap-highlight-color:transparent}
         <div class="how"><h3>We clean with care</h3><p>Each piece is washed, starched where needed and ironed neatly.</p></div>
         <div class="how"><h3>Collect fresh clothes</h3><p>We let you know when your clothes are ready, clean, fresh and folded.</p></div>
       </div>
+    </div>
+  </section>
+
+  <section class="track" id="track" data-tab="home">
+    <div class="wrap">
+      <span class="eyebrow">Track order</span>
+      <h2>Where are my clothes?</h2>
+      <p class="lead">Enter the order code from your WhatsApp message.</p>
+      <form class="track-form" id="trackForm">
+        <input id="trackCode" placeholder="PL-XXXXXXXX" aria-label="Order code" autocomplete="off" required>
+        <button class="btn btn-primary" type="submit">Check</button>
+      </form>
+      <div id="trackResult" aria-live="polite"></div>
     </div>
   </section>
 
@@ -503,7 +556,7 @@ html{-webkit-tap-highlight-color:transparent}
   <div><small id="obCount">0 items</small><strong id="obTotal">₦0</strong></div>
   <div class="acts">
     <button class="clear" id="obClear">Clear</button>
-    <a class="btn btn-wa" id="obSend" href="#" target="_blank" rel="noopener">Send order</a>
+    <button class="btn btn-wa" id="obSend" type="button">Send order</button>
   </div>
 </div>
 
@@ -520,6 +573,34 @@ html{-webkit-tap-highlight-color:transparent}
     <div class="sheet-head"><img src="icon-192.png" alt="" width="52" height="52"><div><b id="sheetTitle">Install Papadam Laundry</b><span>Free. Works like an app on your phone.</span></div></div>
     <ol class="sheet-steps" id="sheetSteps"></ol>
     <button class="btn btn-primary" id="sheetClose" style="width:100%">Got it</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="checkout" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="coTitle">
+    <div class="grab"></div>
+    <b class="pay-title" id="coTitle">Complete your order</b>
+    <form id="coForm">
+      <label for="coMode">How do we get your clothes?</label>
+      <select id="coMode"><option value="pickup">Pickup and delivery</option><option value="dropoff">I will drop off and collect</option></select>
+      <label for="coName">Your name</label><input id="coName" required maxlength="60" autocomplete="name">
+      <label for="coPhone">Phone number</label><input id="coPhone" required maxlength="20" inputmode="tel" autocomplete="tel">
+      <div id="coPickup">
+        <div id="coAreaWrap"><label for="coArea">Area</label><select id="coArea"></select></div>
+        <label for="coAddress">Address and landmark</label><textarea id="coAddress" rows="2" maxlength="250"></textarea>
+        <div class="two">
+          <div><label for="coDate">Pickup date</label><input id="coDate" type="date"></div>
+          <div><label for="coTime">Time</label><select id="coTime"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
+        </div>
+      </div>
+      <label for="coSpeed">Turnaround</label><select id="coSpeed"></select>
+      <div class="sum" id="coSum"></div>
+      <p class="msg err" id="coMsg"></p>
+    </form>
+    <div class="co-acts">
+      <a class="btn btn-wa" id="coSend" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+      <button class="btn btn-ghost" id="coClose" type="button">Close</button>
+    </div>
   </div>
 </div>
 
@@ -559,6 +640,8 @@ const CONFIG = {
 const DEFAULT_DATA = {
   contact: { whatsapp: "07042207077", call: "08146236200" },
   notice: { on: false, text: "" },
+  // Edit these in the admin page under "Delivery & express".
+  delivery: { areas: [], expressOn: true, expressPercent: 50, expressHours: 24, standardDays: 3 },
   services: [
     { icon:"shirt",   title:"Washing & Ironing",       text:"All types of clothes" },
     { icon:"bed",     title:"Bedsheets & Duvet",       text:"Home and hotel" },
@@ -615,7 +698,8 @@ function normalise(d){
     items:    Array.isArray(d.items) ? d.items : clone(DEFAULT_DATA.items),
     services: Array.isArray(d.services) ? d.services : clone(DEFAULT_DATA.services),
     notice:   { ...DEFAULT_DATA.notice, ...(d.notice||{}) },
-    contact:  { ...DEFAULT_DATA.contact, ...(d.contact||{}) }
+    contact:  { ...DEFAULT_DATA.contact, ...(d.contact||{}) },
+    delivery: { ...clone(DEFAULT_DATA.delivery), ...(d.delivery||{}) }
   };
 }
 
@@ -778,11 +862,9 @@ function renderCart(){
   $("#obCount").textContent = count + (count===1?" item":" items");
   $("#obTotal").textContent = naira(total);
   const P = CONFIG.payment;
-  const msg = "Hello Papadam Laundry, I would like to place an order:\n\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\n\nEstimated total: ${naira(total)}` + `\n\nI will pay to:\n${P.bank} | ${P.accountName} | ${P.accountNumber}`;
   $("#payBox").hidden = count === 0;
   $("#payTotal").textContent = naira(total);
   $("#payBank").textContent = P.bank; $("#payName").textContent = P.accountName; $("#payNum").textContent = P.accountNumber;
-  $("#obSend").href = waLink(site.contact.whatsapp, msg);
 }
 
 $("#payCopy").addEventListener("click", async ()=>{
@@ -802,6 +884,135 @@ $("#priceGrid").addEventListener("click", e=>{
 });
 $("#obClear").addEventListener("click", ()=>{ cart = {}; renderPrices(); renderCart(); });
 
+/* ===================== CHECKOUT ===================== */
+const STATUSES = ["Sent","Received","Washing","Ironing","Ready","Delivered"];
+const fsRoot = () => `projects/${CONFIG.firebase.projectId}/databases/(default)/documents`;
+const fsUrl = path => `https://firestore.googleapis.com/v1/${fsRoot()}${path}`;
+let orderCode = "";
+
+function newCode(){
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return "PL-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), n => A[n % A.length]).join("");
+}
+function readOrder(){
+  const D = site.delivery, lines = cartLines();
+  const pickup = $("#coMode").value === "pickup", express = $("#coSpeed").value === "express";
+  const area = pickup && D.areas.length && $("#coArea").value !== "" ? D.areas[+$("#coArea").value] : null;
+  const subtotal = lines.reduce((a,l)=>a+l.sub,0);
+  const expressFee = express ? Math.round(subtotal * D.expressPercent / 100) : 0;
+  const deliveryFee = area ? Number(area.fee)||0 : 0;
+  return {
+    name: $("#coName").value.trim(), phone: $("#coPhone").value.trim(),
+    mode: pickup ? "pickup" : "dropoff",
+    area: area ? area.name : (pickup && D.areas.length ? "Other area" : ""),
+    address: pickup ? $("#coAddress").value.trim() : "",
+    when: pickup && $("#coDate").value ? $("#coDate").value + ", " + $("#coTime").value : "",
+    speed: express ? "express" : "standard",
+    lines: lines.map(l=>`${l.text}: ${naira(l.sub)}`),
+    subtotal, expressFee, deliveryFee, total: subtotal + expressFee + deliveryFee,
+    feeToConfirm: pickup && !area
+  };
+}
+function orderMessage(o){
+  const P = CONFIG.payment;
+  return [
+    "Hello Papadam Laundry, I would like to place an order.", `Order code: ${orderCode}`, "",
+    ...o.lines.map(l=>"• "+l), "",
+    `Name: ${o.name}`, `Phone: ${o.phone}`,
+    o.mode === "pickup" ? "Pickup and delivery" : "I will drop off and collect",
+    o.area ? `Area: ${o.area}` : null, o.address ? `Address: ${o.address}` : null, o.when ? `Pickup: ${o.when}` : null,
+    `Turnaround: ${o.speed === "express" ? "Express" : "Standard"}`, "",
+    `Items: ${naira(o.subtotal)}`,
+    o.expressFee ? `Express fee: ${naira(o.expressFee)}` : null,
+    o.deliveryFee ? `Delivery fee: ${naira(o.deliveryFee)}` : null,
+    `Estimated total: ${naira(o.total)}${o.feeToConfirm ? " (delivery fee to be confirmed)" : ""}`, "",
+    `I will pay to:\n${P.bank} | ${P.accountName} | ${P.accountNumber}`, "",
+    `Track: ${location.origin}${location.pathname}?track=${orderCode}`
+  ].filter(x => x !== null && x !== false && x !== undefined).join("\n");
+}
+function updateCheckout(){
+  const o = readOrder();
+  $("#coPickup").hidden = o.mode !== "pickup";
+  const row = (a,b) => `<div class="pay-row"><span>${a}</span><b>${b}</b></div>`;
+  $("#coSum").innerHTML = row("Items", naira(o.subtotal))
+    + (o.expressFee ? row("Express", naira(o.expressFee)) : "")
+    + (o.mode === "pickup" ? row("Delivery", o.feeToConfirm ? "We will confirm" : naira(o.deliveryFee)) : "")
+    + row("Total", naira(o.total));
+  $("#coSend").href = waLink(site.contact.whatsapp, orderMessage(o));
+  $("#coMsg").textContent = "";
+}
+function openCheckout(){
+  if (!cartLines().length) return;
+  const D = site.delivery;
+  orderCode = newCode();
+  $("#coTitle").textContent = "Complete your order";
+  $("#coForm").querySelectorAll(":scope > *").forEach(el => el.style.display = "");
+  $("#coClose").textContent = "Close"; $("#coSend").textContent = "Send on WhatsApp";
+  delete $("#coSend").dataset.sent;
+  $("#coArea").innerHTML = `<option value="">Choose your area</option>` + D.areas.map((a,i)=>`<option value="${i}">${esc(a.name)} (${naira(a.fee)})</option>`).join("") + `<option value="">Other area</option>`;
+  $("#coAreaWrap").hidden = !D.areas.length;
+  $("#coSpeed").innerHTML = `<option value="standard">Standard (${esc(D.standardDays)} days)</option>` + (D.expressOn ? `<option value="express">Express (${esc(D.expressHours)} hours, +${esc(D.expressPercent)}%)</option>` : "");
+  const t = new Date(); $("#coDate").min = new Date(t - t.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  updateCheckout();
+  $("#checkout").hidden = false;
+}
+async function saveOrder(code, o){
+  const { feeToConfirm, ...data } = o;
+  const write = (col, fields) => ({
+    update: { name: `${fsRoot()}/${col}/${code}`, fields: toFS(fields).mapValue.fields },
+    updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
+    currentDocument: { exists: false }
+  });
+  const res = await fetch(fsUrl(":commit") + "?key=" + CONFIG.firebase.apiKey, {
+    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ writes: [ write("orders", data), write("tracking", { status:"Sent", speed:o.speed, readyBy:"" }) ] })
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+}
+$("#obSend").addEventListener("click", openCheckout);
+$("#coForm").addEventListener("input", updateCheckout);
+$("#coForm").addEventListener("change", updateCheckout);
+$("#coForm").addEventListener("submit", e => e.preventDefault());
+$("#coClose").addEventListener("click", ()=>{ $("#checkout").hidden = true; });
+$("#coSend").addEventListener("click", e=>{
+  if ($("#coSend").dataset.sent) return;
+  const o = readOrder();
+  const missing = !o.name || digits(o.phone).length < 10 || (o.mode === "pickup" && (!o.address || !o.when));
+  if (missing){ e.preventDefault(); $("#coMsg").textContent = "Please fill in your name, phone number" + (o.mode === "pickup" ? ", address and pickup date." : "."); return; }
+  const code = orderCode;
+  updateCheckout();
+  saveOrder(code, o).catch(err=>{ console.warn("Order not saved", err); $("#coMsg").textContent = "Online tracking is not available for this order. Please make sure you send the WhatsApp message."; });
+  // Let the link open WhatsApp first, then show the confirmation.
+  setTimeout(()=>{
+    $("#coSend").dataset.sent = "1";
+    $("#coTitle").textContent = "Your order code: " + code;
+    $("#coForm").querySelectorAll(":scope > :not(#coMsg)").forEach(el => el.style.display = "none");
+    $("#coSend").textContent = "Open WhatsApp again"; $("#coClose").textContent = "Done";
+    cart = {}; renderPrices(); renderCart();
+  }, 300);
+});
+
+/* ===================== TRACKING ===================== */
+async function trackOrder(raw){
+  const out = $("#trackResult");
+  let code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^PL/,"");
+  const card = html => { out.innerHTML = `<div class="track-card">${html}</div>`; };
+  if (code.length !== 8) return card("That code does not look right. It looks like PL-XXXXXXXX.");
+  code = "PL-" + code;
+  card("Checking...");
+  try{
+    const { res, body } = await fsFetch(fsUrl("/tracking/" + code) + "?key=" + CONFIG.firebase.apiKey);
+    if (res.status === 404) return card("No order found with that code. Check it and try again.");
+    if (!res.ok) throw fsError(res, body);
+    const d = fromFS({ mapValue: { fields: body.fields } });
+    const at = STATUSES.indexOf(d.status);
+    const ready = d.readyBy ? new Date(d.readyBy).toLocaleString("en-NG",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}) : "";
+    card(`<b class="pay-title">${code}</b>${d.speed === "express" ? "Express order" : "Standard order"}${ready && at < 4 ? `<br>Expected ready: <b>${esc(ready)}</b>` : ""}
+      <ol class="track-steps">${STATUSES.map((x,i)=>`<li class="${i<=at?"done":""}">${x === "Sent" ? "Order sent" : x}</li>`).join("")}</ol>`);
+  }catch(e){ card("Could not check right now. Please try again or message us on WhatsApp."); }
+}
+$("#trackForm").addEventListener("submit", e=>{ e.preventDefault(); trackOrder($("#trackCode").value); });
+
 /* ===================== NAV ===================== */
 const menuBtn = $("#menuBtn"), navLinks = $("#navLinks");
 menuBtn.addEventListener("click", ()=>{ const o = navLinks.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", o); });
@@ -809,8 +1020,9 @@ navLinks.addEventListener("click", e=>{ if (e.target.closest("a")) { navLinks.cl
 $("#yr").textContent = new Date().getFullYear();
 
 /* ===================== ADMIN ===================== */
-let draft = null, tab = "items", dirty = false;
-const TABS = [["items","Prices"],["services","Services"],["notice","Announcement"],["contact","Contact numbers"]];
+let draft = null, tab = "orders", dirty = false;
+let orders = null, ordersError = "";
+const TABS = [["orders","Orders"],["items","Prices"],["delivery","Delivery & express"],["services","Services"],["notice","Announcement"],["contact","Contact numbers"]];
 const isLocalAuthed = () => { try{ return sessionStorage.getItem("papadam_admin")==="1"; }catch(e){ return false; } };
 const isAuthed = () => fb ? (!!fb.auth.currentUser && allowedAdmin(fb.auth.currentUser)) : isLocalAuthed();
 
@@ -874,7 +1086,7 @@ function renderLogin(msg){
   });
 }
 
-function startEditor(){ try{ localStorage.setItem("papadam_owner","1"); window["ga-disable-G-M0XYMPDZ7D"] = true; }catch(e){} draft = clone(site); dirty = false; drawEditor(); }
+function startEditor(){ try{ localStorage.setItem("papadam_owner","1"); window["ga-disable-G-M0XYMPDZ7D"] = true; }catch(e){} draft = clone(site); dirty = false; drawEditor(); loadOrders(); }
 
 function moveBtns(list,i){
   return `<button class="link-btn" data-act="up" data-list="${list}" data-i="${i}" aria-label="Move up">↑</button>
@@ -943,12 +1155,84 @@ function panelContact(){
     </div>`;
 }
 
+async function adminFetch(url, opts = {}){
+  if (!fb || !fb.auth.currentUser) throw { message: "Sign in with Firebase to see orders." };
+  const token = await fb.auth.currentUser.getIdToken();
+  const { res, body } = await fsFetch(url, { ...opts, headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" } });
+  if (!res.ok) throw fsError(res, body);
+  return body;
+}
+async function loadOrders(){
+  orders = null; ordersError = "";
+  if (tab === "orders") drawEditor();
+  try{
+    const list = async col => ((await adminFetch(fsUrl(`/${col}?pageSize=100&orderBy=createdAt%20desc`))).documents || [])
+      .map(d => ({ code: d.name.split("/").pop(), ...fromFS({ mapValue: { fields: d.fields } }) }));
+    const [o, t] = await Promise.all([list("orders"), list("tracking")]);
+    orders = o.map(x => ({ ...x, ...(t.find(y => y.code === x.code) || {}) }));
+  }catch(e){ ordersError = e.message || "Could not load orders."; orders = []; }
+  if (tab === "orders" && isAuthed()) drawEditor();
+}
+async function setStatus(code, status){
+  const o = orders.find(x => x.code === code);
+  const fields = { status };
+  // The ready time starts when you mark the clothes as received.
+  if (status !== "Sent" && !o.readyBy){
+    const D = site.delivery, hours = o.speed === "express" ? D.expressHours : D.standardDays * 24;
+    fields.readyBy = new Date(Date.now() + hours * 3600000).toISOString();
+  }
+  const mask = Object.keys(fields).map(k => "updateMask.fieldPaths=" + k).join("&");
+  await adminFetch(fsUrl(`/tracking/${code}?${mask}&currentDocument.exists=true`), { method:"PATCH", body: JSON.stringify({ fields: toFS(fields).mapValue.fields }) });
+  Object.assign(o, fields);
+}
+function panelOrders(){
+  const top = `<p style="margin-bottom:1rem"><button class="link-btn" data-act="refresh">Refresh orders</button></p>`;
+  if (ordersError) return top + `<p class="msg err">${esc(ordersError)}</p>`;
+  if (!orders) return `<p class="lead">Loading orders...</p>`;
+  if (!orders.length) return top + `<p class="lead">No orders yet.</p>`;
+  return top + orders.map(o => `
+    <div class="ed-item">
+      <b>${esc(o.code)}</b> · ${esc(naira(o.total))}${o.speed === "express" ? " · <b>EXPRESS</b>" : ""}
+      <p>${esc(o.name)} · <a href="${esc(waLink(o.phone))}" target="_blank" rel="noopener">${esc(o.phone)}</a></p>
+      <p class="lead" style="font-size:.88rem">${(o.lines||[]).map(esc).join("<br>")}<br>
+        ${o.mode === "pickup" ? esc(["Pickup", o.when, o.area, o.address].filter(Boolean).join(" · ")) : "Drop off"}<br>
+        ${o.createdAt ? "Sent " + esc(new Date(o.createdAt).toLocaleString("en-NG")) : ""}</p>
+      <label>Status</label>
+      <select data-order="${esc(o.code)}">${STATUSES.map(x=>`<option ${x===o.status?"selected":""}>${x}</option>`).join("")}</select>
+      <div class="ed-actions"><span></span><button class="link-btn danger" data-act="delorder" data-code="${esc(o.code)}">Delete order</button></div>
+    </div>`).join("");
+}
+function panelDelivery(){
+  const D = draft.delivery;
+  const num = (label, key) => `<label>${label}</label><input data-path="delivery.${key}" data-num type="number" inputmode="numeric" min="0" value="${esc(D[key])}">`;
+  return `<div class="ed-item">
+      ${num("Standard turnaround (days)","standardDays")}
+      <label class="chk" style="margin-top:1rem"><input type="checkbox" data-path="delivery.expressOn" ${D.expressOn?"checked":""}> Offer express</label>
+      ${num("Express turnaround (hours)","expressHours")}
+      ${num("Express extra charge (%)","expressPercent")}
+    </div>
+    <p class="lead" style="margin-bottom:.8rem">Pickup areas and fees. With no areas, you confirm the fee on WhatsApp.</p>
+    ${D.areas.map((a,i)=>`
+      <div class="ed-opt" style="margin-bottom:.6rem">
+        <div><label>Area</label><input data-path="delivery.areas.${i}.name" value="${esc(a.name)}"></div>
+        <div><label>Fee (₦)</label><input data-path="delivery.areas.${i}.fee" data-num type="number" inputmode="numeric" min="0" step="50" value="${esc(a.fee ?? "")}"></div>
+        <button class="icon-x" data-act="delarea" data-i="${i}" aria-label="Remove area">&times;</button>
+      </div>`).join("")}
+    <button class="btn btn-ghost" data-act="addarea">+ Add area</button>`;
+}
+$("#adminBody").addEventListener("change", async e=>{
+  const sel = e.target.closest("select[data-order]"); if (!sel) return;
+  const m = $("#saveMsg");
+  try{ await setStatus(sel.dataset.order, sel.value); m.className="msg ok"; m.textContent="Status updated."; }
+  catch(err){ m.className="msg err"; m.textContent="Could not update status: " + (err.message||""); }
+});
+
 function drawEditor(){
-  const panels = { items:panelItems, services:panelServices, notice:panelNotice, contact:panelContact };
+  const panels = { orders:panelOrders, delivery:panelDelivery, items:panelItems, services:panelServices, notice:panelNotice, contact:panelContact };
   $("#adminBody").innerHTML = `
     ${fb ? "" : `<div class="mode-note"><b>Testing mode.</b> Firebase did not load, so changes save on this device only.</div>`}
     <h2 style="margin-top:0">Edit your website</h2>
-    <div class="admin-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?"on":""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</div>
+    <div class="admin-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?"on":""}" data-act="tab" data-pane="${k}">${l}</button>`).join("")}</div>
     ${panels[tab]()}
     <div class="save-bar"><div class="wrap">
       <span class="msg" id="saveMsg">${dirty ? "You have unsaved changes." : ""}</span>
@@ -981,7 +1265,15 @@ function cleanDraft(){
     options:(it.options||[]).filter(o=>(o.label||"").trim()).map(o=>({label:o.label.trim(), price:hasPrice(o.price)?Number(o.price):null})) }))
     .filter(it=>it.options.length);
   const services = draft.services.filter(s=>(s.title||"").trim()).map(s=>({ icon: ICONS[s.icon]?s.icon:"sparkle", title:s.title.trim(), text:(s.text||"").trim() }));
-  return { items, services, notice:{ on:!!draft.notice.on, text:(draft.notice.text||"").trim() },
+  const D = draft.delivery;
+  const delivery = {
+    areas: D.areas.filter(a=>(a.name||"").trim()).map(a=>({ name:a.name.trim(), fee:Math.max(0, Math.round(Number(a.fee)||0)) })),
+    expressOn: !!D.expressOn,
+    expressPercent: Math.max(0, Number(D.expressPercent)||0),
+    expressHours: Number(D.expressHours) > 0 ? Number(D.expressHours) : 24,
+    standardDays: Number(D.standardDays) > 0 ? Number(D.standardDays) : 3
+  };
+  return { items, services, delivery, notice:{ on:!!draft.notice.on, text:(draft.notice.text||"").trim() },
            contact:{ whatsapp:digits(draft.contact.whatsapp), call:digits(draft.contact.call) } };
 }
 
@@ -990,7 +1282,15 @@ $("#adminBody").addEventListener("click", async e=>{
   e.preventDefault();
   const act = b.dataset.act, i = +b.dataset.i, list = b.dataset.list;
   const change = () => { dirty = true; drawEditor(); };
-  if (act==="tab"){ tab = b.dataset.tab; drawEditor(); $("#admin").scrollTop = 0; return; }
+  if (act==="tab"){ tab = b.dataset.pane; drawEditor(); $("#admin").scrollTop = 0; return; }
+  if (act==="refresh"){ loadOrders(); return; }
+  if (act==="delorder" && confirm("Delete this order for good?")){
+    try{ for (const col of ["orders","tracking"]) await adminFetch(fsUrl(`/${col}/${b.dataset.code}`), { method:"DELETE" }); orders = orders.filter(o=>o.code!==b.dataset.code); drawEditor(); }
+    catch(err){ $("#saveMsg").className="msg err"; $("#saveMsg").textContent="Could not delete: " + (err.message||""); }
+    return;
+  }
+  if (act==="addarea"){ draft.delivery.areas.push({name:"", fee:0}); change(); }
+  if (act==="delarea"){ draft.delivery.areas.splice(i,1); change(); }
   if (act==="addopt"){ draft.items[i].options.push({label:"Per piece", price:null}); change(); }
   if (act==="delopt"){ draft.items[i].options.splice(+b.dataset.j,1); change(); }
   if (act==="del" && confirm("Remove this?")){ draft[list].splice(i,1); change(); }
@@ -1017,7 +1317,7 @@ $("#adminBody").addEventListener("click", async e=>{
 });
 
 /* ===================== APP VIEWS (phones) ===================== */
-const VIEW_OF = { top:"home", home:"home", how:"home", services:"services", prices:"prices", contact:"contact" };
+const VIEW_OF = { top:"home", home:"home", how:"home", track:"home", services:"services", prices:"prices", contact:"contact" };
 const appMQ = matchMedia("(max-width:860px)");
 function showView(v, anchor){
   document.body.dataset.v = v;
@@ -1127,6 +1427,8 @@ if (new URLSearchParams(location.search).get("check") === "1"){
   await loadSite();
   renderAll();
   if (location.hash==="#admin") openAdmin();
+  const code = new URLSearchParams(location.search).get("track");
+  if (code){ $("#trackCode").value = code; showView("home"); $("#track").scrollIntoView(); trackOrder(code); }
 })();
 </script>
 </body>
