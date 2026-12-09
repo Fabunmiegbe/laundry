@@ -36,36 +36,21 @@
           rules_version = '2';
           service cloud.firestore {
             match /databases/{db}/documents {
-              function isAdmin() {
-                return request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
-              }
               match /site/prices {
                 allow read: if true;
-                allow write: if isAdmin()
-                  && request.resource.data.keys().hasOnly(['items','services','notice','contact','delivery','updatedAt'])
+                allow write: if request.auth != null
+                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
+                  && request.resource.data.keys().hasOnly(['items','services','notice','contact','location','reviews','promos','updatedAt'])
                   && request.resource.data.items is list
                   && request.resource.data.items.size() <= 150;
               }
-              match /orders/{code} {
-                allow create: if code.matches('^PL-[A-Z2-9]{8}$')
-                  && request.resource.data.keys().hasOnly(['name','phone','mode','area','address','when','speed','lines','subtotal','expressFee','deliveryFee','total','createdAt'])
-                  && request.resource.data.name is string && request.resource.data.name.size() <= 60
-                  && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
-                  && request.resource.data.address is string && request.resource.data.address.size() <= 250
-                  && request.resource.data.lines is list && request.resource.data.lines.size() <= 100
-                  && request.resource.data.total is number
-                  && request.resource.data.createdAt == request.time;
-                allow read, update, delete: if isAdmin();
-              }
-              match /tracking/{code} {
+              match /orders/{orderId} {
                 allow get: if true;
-                allow list, update, delete: if isAdmin();
-                allow create: if code.matches('^PL-[A-Z2-9]{8}$')
-                  && request.resource.data.keys().hasOnly(['status','speed','readyBy','createdAt'])
-                  && request.resource.data.status == 'Sent'
-                  && request.resource.data.speed in ['standard','express']
-                  && request.resource.data.readyBy == ''
-                  && request.resource.data.createdAt == request.time;
+                allow list: if request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
+                allow create, update: if request.auth != null
+                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
+                  && request.resource.data.keys().hasOnly(['name','status','note','createdAt','updatedAt']);
+                allow delete: if request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
               }
               match /{document=**} {
                 allow read, write: if false;
@@ -325,10 +310,11 @@ html{-webkit-tap-highlight-color:transparent}
   body[data-v="home"] [data-tab~="home"],
   body[data-v="prices"] [data-tab~="prices"],
   body[data-v="services"] [data-tab~="services"],
+  body[data-v="track"] [data-tab~="track"],
   body[data-v="contact"] [data-tab~="contact"]{display:block;animation:fadein .22s ease}
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   body[data-v] .install-card-wrap[hidden]{display:none!important}
-  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:14px;font-size:.72rem;font-weight:700;color:var(--muted)}
   .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .tabbar a[aria-current="page"]{color:var(--navy)}
@@ -343,22 +329,60 @@ html{-webkit-tap-highlight-color:transparent}
   .pcard,.svc,.how{border-radius:20px}
   .btn{min-height:46px}
 }
-/* Checkout + tracking */
-#checkout .sheet{max-height:92vh;overflow-y:auto}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
-.sum{margin:1rem 0;border-top:1px solid var(--line)}
-.sum .pay-row:first-child{border-top:0}
-.co-acts{display:grid;gap:.6rem}
-.track{background:var(--bg)}
-.track-form{display:flex;gap:.6rem;max-width:520px;margin-top:1rem}
-.track-form input{min-width:0;text-transform:uppercase}
-.track-card{max-width:520px;margin-top:1rem;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem}
-.track-steps{list-style:none;margin-top:.8rem}
-.track-steps li{padding:.4rem 0;color:var(--muted)}
-.track-steps li::before{content:"○ "}
-.track-steps li.done{color:var(--navy);font-weight:700}
-.track-steps li.done::before{content:"● ";color:var(--sky)}
 @media (display-mode:standalone){[data-install]{display:none!important}.install-card-wrap{display:none!important}}
+
+/* Booking, tracking, offers, reviews, location */
+.dyn[hidden]{display:none!important}
+.book{background:#fff}
+.bookform,.trackform{margin-top:1.4rem;max-width:560px}
+.bookform .btn{width:100%;margin-top:1.1rem}
+.bookform .two{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.bookform select,.bookform textarea{width:100%}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.4rem}
+.seg-opt{position:relative;display:block}
+.seg-opt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;left:0;top:0}
+.seg-opt span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:.5rem .7rem;border-radius:14px;border:2px solid var(--line);font-weight:700;font-size:.92rem;color:var(--muted);cursor:pointer}
+.seg-opt input:checked+span{border-color:var(--navy);background:var(--sky-soft);color:var(--navy)}
+.seg-opt input:focus-visible+span{outline:3px solid var(--sky);outline-offset:2px}
+.track{background:var(--bg)}
+.trackform{display:flex;gap:.6rem}
+.trackform input{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.trackform .btn{flex-shrink:0}
+.trackcard{margin-top:1.4rem;max-width:560px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem}
+.trackcard h3{font-size:1.15rem}
+.trackcard .stat{display:inline-block;margin:.6rem 0;padding:.35rem .9rem;border-radius:999px;background:var(--navy);color:#fff;font-weight:700}
+.steps{list-style:none;margin-top:.8rem}
+.steps li{display:flex;align-items:center;gap:.7rem;padding:.45rem 0;color:var(--muted);font-size:.95rem}
+.steps li i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex-shrink:0}
+.steps li.done{color:var(--ink)}
+.steps li.done i{background:var(--sky);border-color:var(--sky)}
+.steps li.now{font-weight:800;color:var(--navy)}
+.steps li.now i{background:var(--navy);border-color:var(--navy)}
+.offers{background:var(--sky-soft);padding:3rem 0}
+.offer-grid,.rev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin-top:1.4rem}
+.offer{background:#fff;border-radius:var(--radius);padding:1.2rem;border:1px solid #CFE6F8}
+.offer b{display:block;color:var(--navy);font-size:1.1rem;margin-bottom:.25rem}
+.offer p{color:var(--muted);font-size:.93rem}
+.reviews{background:#fff}
+.rev{background:var(--bg);border-radius:var(--radius);padding:1.3rem;border:1px solid var(--line)}
+.rev p{font-size:.98rem}
+.rev p::before{content:"\201C";color:var(--sky);font-size:2rem;line-height:0;vertical-align:-.35em;margin-right:.15rem}
+.rev b{display:block;margin-top:.8rem;color:var(--navy);font-size:.9rem}
+.locsec{background:var(--bg)}
+.loc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-top:1.4rem}
+.loc-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem}
+.loc-card h3{font-size:1rem;margin-bottom:.5rem}
+.loc-card .btn{margin-top:.9rem}
+.hrs{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid var(--line);font-size:.95rem}
+.hrs:first-of-type{border-top:0}
+.hrs span{color:var(--muted)}
+.ord-row{display:grid;grid-template-columns:1fr auto;gap:.5rem .8rem;align-items:center;padding:.8rem 0;border-top:1px solid var(--line)}
+.ord-row b{color:var(--navy);letter-spacing:.04em}
+.ord-row small{display:block;color:var(--muted)}
+.ord-row .acts{grid-column:1/-1;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.ord-row select{width:auto;padding:.5rem .7rem}
+@media (max-width:860px){body.has-cart{padding-bottom:calc(160px + env(safe-area-inset-bottom))}}
+@media (max-width:600px){.bookform .two{grid-template-columns:1fr}.seg{grid-template-columns:1fr}}
 </style>
 <script>
 /* Visit tracking (Google Analytics, from your Firebase project). Counts visits, QR scans, WhatsApp and call taps. */
@@ -409,6 +433,7 @@ html{-webkit-tap-highlight-color:transparent}
       <a href="#services">Services</a>
       <a href="#prices">Prices</a>
       <a href="#how">How it works</a>
+      <a href="#book">Book pickup</a>
       <a href="#track">Track order</a>
       <a href="#contact">Contact</a>
       <button class="btn btn-ghost install-btn" data-install hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Install app</button>
@@ -429,7 +454,6 @@ html{-webkit-tap-highlight-color:transparent}
         <p>Washing, starching and ironing for everyday wear, native attire, suits and household fabrics. Check our prices, pick what you need and send your order straight to us on WhatsApp.</p>
         <div class="hero-ctas">
           <a class="btn btn-primary" href="#prices">See our prices</a>
-          <a class="btn btn-ghost" href="#track">Track order</a>
           <a class="btn btn-ghost" data-call href="tel:+2348146236200">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
             Call <span data-show="callPretty">0814 623 6200</span></a>
@@ -456,6 +480,10 @@ html{-webkit-tap-highlight-color:transparent}
     </div>
   </section>
 
+  <section class="dyn offers" id="offers" data-tab="home" hidden>
+    <div class="wrap"><span class="eyebrow">Special offers</span><h2>Current offers</h2><div class="offer-grid" id="offerGrid"></div></div>
+  </section>
+
   <section class="services" id="services" data-tab="services">
     <div class="wrap">
       <span class="eyebrow">Our services</span>
@@ -478,7 +506,7 @@ html{-webkit-tap-highlight-color:transparent}
       <div class="price-grid" id="priceGrid" aria-live="polite"></div>
       <div class="paybox" id="payBox" hidden>
         <b class="pay-title">Payment details</b>
-        <p class="pay-total">Items total: <strong id="payTotal">₦0</strong></p>
+        <p class="pay-total">Your total: <strong id="payTotal">₦0</strong></p>
         <div class="pay-row"><span>Bank</span><b id="payBank"></b></div>
         <div class="pay-row"><span>Account name</span><b id="payName"></b></div>
         <div class="pay-row"><span>Account number</span><b class="pay-num" id="payNum"></b></div>
@@ -486,6 +514,43 @@ html{-webkit-tap-highlight-color:transparent}
         <p class="pay-note">After paying, send your receipt on WhatsApp together with your order.</p>
       </div>
       <p class="price-foot">Have something not listed? Send us a message on WhatsApp and we will give you a price.</p>
+    </div>
+  </section>
+
+  <section class="book" id="book" data-tab="prices">
+    <div class="wrap">
+      <span class="eyebrow">Pickup and delivery</span>
+      <h2>Book a pickup</h2>
+      <p class="lead">Fill this in and it opens WhatsApp with everything typed for you. Items you picked above are included.</p>
+      <form class="bookform" id="bookForm" novalidate>
+        <div class="seg">
+          <label class="seg-opt"><input type="radio" name="method" value="pickup" checked><span>Pickup and delivery</span></label>
+          <label class="seg-opt"><input type="radio" name="method" value="dropoff"><span>I will drop off at the shop</span></label>
+        </div>
+        <label for="bkName">Your name</label><input id="bkName" name="name" autocomplete="name" required>
+        <label for="bkPhone">Phone number</label><input id="bkPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+        <div id="bkAddrWrap"><label for="bkAddr">Pickup address</label><textarea id="bkAddr" name="address" rows="2" autocomplete="street-address" placeholder="House number, street, area"></textarea></div>
+        <div class="two">
+          <div><label for="bkDay">Preferred day</label><select id="bkDay" name="day"><option>As soon as possible</option><option>Today</option><option>Tomorrow</option><option>Another day (write it in notes)</option></select></div>
+          <div><label for="bkTime">Preferred time</label><select id="bkTime" name="time"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
+        </div>
+        <label for="bkNotes">Notes (optional)</label><textarea id="bkNotes" name="notes" rows="2" placeholder="Anything we should know, like stains or special care"></textarea>
+        <button class="btn btn-wa" type="submit">Send request on WhatsApp</button>
+        <p class="msg err" id="bookMsg"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="track" id="track" data-tab="track">
+    <div class="wrap">
+      <span class="eyebrow">Order tracking</span>
+      <h2>Track your order</h2>
+      <p class="lead">Enter the order number we sent you on WhatsApp to see where your clothes are.</p>
+      <form class="trackform" id="trackForm">
+        <input id="trackInput" placeholder="e.g. PL-7K2M9" autocomplete="off" autocapitalize="characters" aria-label="Order number">
+        <button class="btn btn-primary" type="submit">Check</button>
+      </form>
+      <div id="trackOut" aria-live="polite"></div>
     </div>
   </section>
 
@@ -501,17 +566,8 @@ html{-webkit-tap-highlight-color:transparent}
     </div>
   </section>
 
-  <section class="track" id="track" data-tab="home">
-    <div class="wrap">
-      <span class="eyebrow">Track order</span>
-      <h2>Where are my clothes?</h2>
-      <p class="lead">Enter the order code from your WhatsApp message.</p>
-      <form class="track-form" id="trackForm">
-        <input id="trackCode" placeholder="PL-XXXXXXXX" aria-label="Order code" autocomplete="off" required>
-        <button class="btn btn-primary" type="submit">Check</button>
-      </form>
-      <div id="trackResult" aria-live="polite"></div>
-    </div>
+  <section class="dyn reviews" id="reviews" data-tab="home" hidden>
+    <div class="wrap"><span class="eyebrow">Reviews</span><h2>What customers say</h2><div class="rev-grid" id="revGrid"></div></div>
   </section>
 
   <section class="contact" id="contact" data-tab="contact">
@@ -539,6 +595,11 @@ html{-webkit-tap-highlight-color:transparent}
       <p class="script">Your Clothes,<br>Our Priority</p>
     </div>
   </section>
+  <section class="dyn locsec" id="location" data-tab="contact" hidden>
+    <div class="wrap"><span class="eyebrow">Find us</span><h2>Location and hours</h2>
+      <div class="loc-grid"><div class="loc-card" id="locAddr"></div><div class="loc-card" id="locHours"></div></div>
+    </div>
+  </section>
 </main>
 
 <footer data-tab="contact">
@@ -556,7 +617,7 @@ html{-webkit-tap-highlight-color:transparent}
   <div><small id="obCount">0 items</small><strong id="obTotal">₦0</strong></div>
   <div class="acts">
     <button class="clear" id="obClear">Clear</button>
-    <button class="btn btn-wa" id="obSend" type="button">Send order</button>
+    <a class="btn btn-wa" id="obSend" href="#" target="_blank" rel="noopener">Send order</a>
   </div>
 </div>
 
@@ -564,6 +625,7 @@ html{-webkit-tap-highlight-color:transparent}
   <a href="#home" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg><span>Home</span></a>
   <a href="#prices" data-go="prices"><svg viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg><span>Prices</span></a>
   <a href="#services" data-go="services"><svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z"/></svg><span>Services</span></a>
+  <a href="#track" data-go="track"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>Track</span></a>
   <a href="#contact" data-go="contact"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span>Contact</span></a>
 </nav>
 
@@ -573,34 +635,6 @@ html{-webkit-tap-highlight-color:transparent}
     <div class="sheet-head"><img src="icon-192.png" alt="" width="52" height="52"><div><b id="sheetTitle">Install Papadam Laundry</b><span>Free. Works like an app on your phone.</span></div></div>
     <ol class="sheet-steps" id="sheetSteps"></ol>
     <button class="btn btn-primary" id="sheetClose" style="width:100%">Got it</button>
-  </div>
-</div>
-
-<div class="sheet-bg" id="checkout" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="coTitle">
-    <div class="grab"></div>
-    <b class="pay-title" id="coTitle">Complete your order</b>
-    <form id="coForm">
-      <label for="coMode">How do we get your clothes?</label>
-      <select id="coMode"><option value="pickup">Pickup and delivery</option><option value="dropoff">I will drop off and collect</option></select>
-      <label for="coName">Your name</label><input id="coName" required maxlength="60" autocomplete="name">
-      <label for="coPhone">Phone number</label><input id="coPhone" required maxlength="20" inputmode="tel" autocomplete="tel">
-      <div id="coPickup">
-        <div id="coAreaWrap"><label for="coArea">Area</label><select id="coArea"></select></div>
-        <label for="coAddress">Address and landmark</label><textarea id="coAddress" rows="2" maxlength="250"></textarea>
-        <div class="two">
-          <div><label for="coDate">Pickup date</label><input id="coDate" type="date"></div>
-          <div><label for="coTime">Time</label><select id="coTime"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
-        </div>
-      </div>
-      <label for="coSpeed">Turnaround</label><select id="coSpeed"></select>
-      <div class="sum" id="coSum"></div>
-      <p class="msg err" id="coMsg"></p>
-    </form>
-    <div class="co-acts">
-      <a class="btn btn-wa" id="coSend" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
-      <button class="btn btn-ghost" id="coClose" type="button">Close</button>
-    </div>
   </div>
 </div>
 
@@ -640,8 +674,9 @@ const CONFIG = {
 const DEFAULT_DATA = {
   contact: { whatsapp: "07042207077", call: "08146236200" },
   notice: { on: false, text: "" },
-  // Edit these in the admin page under "Delivery & express".
-  delivery: { areas: [], expressOn: true, expressPercent: 50, expressHours: 24, standardDays: 3 },
+  location: { address:"", note:"", hours:[] },
+  reviews: [],
+  promos: [],
   services: [
     { icon:"shirt",   title:"Washing & Ironing",       text:"All types of clothes" },
     { icon:"bed",     title:"Bedsheets & Duvet",       text:"Home and hotel" },
@@ -699,7 +734,9 @@ function normalise(d){
     services: Array.isArray(d.services) ? d.services : clone(DEFAULT_DATA.services),
     notice:   { ...DEFAULT_DATA.notice, ...(d.notice||{}) },
     contact:  { ...DEFAULT_DATA.contact, ...(d.contact||{}) },
-    delivery: { ...clone(DEFAULT_DATA.delivery), ...(d.delivery||{}) }
+    location: { address:"", note:"", hours:[], ...(d.location||{}) },
+    reviews:  Array.isArray(d.reviews) ? d.reviews : [],
+    promos:   Array.isArray(d.promos) ? d.promos : []
   };
 }
 
@@ -859,12 +896,15 @@ function renderCart(){
   const lines = cartLines();
   const total = lines.reduce((a,l)=>a+l.sub,0), count = lines.reduce((a,l)=>a+l.q,0);
   $("#orderBar").classList.toggle("show", count>0);
+  document.body.classList.toggle("has-cart", count>0);
   $("#obCount").textContent = count + (count===1?" item":" items");
   $("#obTotal").textContent = naira(total);
   const P = CONFIG.payment;
+  const msg = "Hello Papadam Laundry, I would like to place an order:\n\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\n\nEstimated total: ${naira(total)}` + `\n\nI will pay to:\n${P.bank} | ${P.accountName} | ${P.accountNumber}`;
   $("#payBox").hidden = count === 0;
   $("#payTotal").textContent = naira(total);
   $("#payBank").textContent = P.bank; $("#payName").textContent = P.accountName; $("#payNum").textContent = P.accountNumber;
+  $("#obSend").href = waLink(site.contact.whatsapp, msg);
 }
 
 $("#payCopy").addEventListener("click", async ()=>{
@@ -874,7 +914,72 @@ $("#payCopy").addEventListener("click", async ()=>{
   setTimeout(()=>{ b.textContent = "Copy account number"; }, 2000);
 });
 
-function renderAll(){ renderContact(); renderNotice(); renderServices(); renderMini(); renderPrices(); renderCart(); }
+function renderOffers(){
+  const list = site.promos.filter(p => p.on !== false && (p.title||"").trim());
+  $("#offers").hidden = !list.length;
+  $("#offerGrid").innerHTML = list.map(p => `<div class="offer"><b>${esc(p.title)}</b>${p.text ? `<p>${esc(p.text)}</p>` : ""}</div>`).join("");
+}
+function renderReviews(){
+  const list = site.reviews.filter(r => (r.text||"").trim());
+  $("#reviews").hidden = !list.length;
+  $("#revGrid").innerHTML = list.map(r => `<div class="rev"><p>${esc(r.text)}</p>${r.name ? `<b>${esc(r.name)}</b>` : ""}</div>`).join("");
+}
+function renderLocation(){
+  const L = site.location, hours = (L.hours||[]).filter(x => (x.day||"").trim() || (x.time||"").trim());
+  const hasAddr = (L.address||"").trim();
+  $("#location").hidden = !hasAddr && !hours.length;
+  $("#locAddr").innerHTML = hasAddr ? `<h3>Address</h3><p>${esc(L.address).replace(/\n/g,"<br>")}</p>${L.note ? `<p style="color:var(--muted);font-size:.9rem;margin-top:.5rem">${esc(L.note)}</p>` : ""}<a class="btn btn-primary" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(L.address)}">Get directions</a>` : "";
+  $("#locAddr").hidden = !hasAddr;
+  $("#locHours").innerHTML = hours.length ? `<h3>Opening hours</h3>${hours.map(x=>`<div class="hrs"><b>${esc(x.day)}</b><span>${esc(x.time)}</span></div>`).join("")}` : "";
+  $("#locHours").hidden = !hours.length;
+}
+function renderAll(){ renderContact(); renderNotice(); renderOffers(); renderServices(); renderMini(); renderPrices(); renderCart(); renderReviews(); renderLocation(); }
+
+/* ===================== BOOKING FORM ===================== */
+function syncBookMethod(){
+  const pick = $("#bookForm").elements.method.value === "pickup";
+  $("#bkAddrWrap").hidden = !pick;
+}
+$("#bookForm").addEventListener("change", e=>{ if (e.target.name === "method") syncBookMethod(); });
+syncBookMethod();
+$("#bookForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const f = e.target, v = n => f.elements[n].value.trim(), m = $("#bookMsg"), pick = f.elements.method.value === "pickup";
+  m.textContent = "";
+  if (!v("name")){ m.textContent = "Please enter your name."; return; }
+  if (digits(v("phone")).length < 10){ m.textContent = "Please enter a valid phone number."; return; }
+  if (pick && !v("address")){ m.textContent = "Please enter your pickup address."; return; }
+  let msg = `Hello Papadam Laundry, I would like to ${pick ? "request a pickup and delivery" : "drop off my clothes"}.\n\nName: ${v("name")}\nPhone: ${v("phone")}`;
+  if (pick) msg += `\nAddress: ${v("address")}`;
+  msg += `\n${pick ? "Preferred pickup" : "Preferred drop-off"}: ${v("day")}, ${v("time")}`;
+  const lines = cartLines();
+  if (lines.length){ msg += "\n\nItems:\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\nEstimated total: ${naira(lines.reduce((a,l)=>a+l.sub,0))}`; }
+  if (v("notes")) msg += `\n\nNotes: ${v("notes")}`;
+  window.open(waLink(site.contact.whatsapp, msg), "_blank", "noopener");
+});
+
+/* ===================== ORDER TRACKING ===================== */
+const ORDER_STATUSES = ["Received","Washing","Ironing","Ready for pickup","Out for delivery","Delivered"];
+const ORDERS_URL = () => `https://firestore.googleapis.com/v1/projects/${CONFIG.firebase.projectId}/databases/(default)/documents/orders`;
+async function trackOrder(raw){
+  const id = String(raw||"").toUpperCase().replace(/[^A-Z0-9-]/g,"");
+  const out = $("#trackOut");
+  if (id.length < 4){ out.innerHTML = `<p class="msg err">Please enter your order number.</p>`; return; }
+  out.innerHTML = `<p class="msg">Checking...</p>`;
+  try{
+    const { res, body } = await fsFetch(`${ORDERS_URL()}/${encodeURIComponent(id)}?key=${CONFIG.firebase.apiKey}`, {}, 12000);
+    if (res.status === 404){ out.innerHTML = `<p class="msg err">We could not find that order number. Check it and try again, or message us on WhatsApp.</p>`; return; }
+    if (!res.ok){ out.innerHTML = `<p class="msg err">Could not check right now. Please try again or message us on WhatsApp.</p>`; return; }
+    const d = fromFS({ mapValue:{ fields: body.fields||{} } });
+    const idx = Math.max(0, ORDER_STATUSES.indexOf(d.status));
+    out.innerHTML = `<div class="trackcard"><h3>Order ${esc(id)}${d.name ? ` for ${esc(d.name)}` : ""}</h3>
+      <span class="stat">${esc(d.status||"Received")}</span>
+      ${d.note ? `<p>${esc(d.note)}</p>` : ""}
+      <ul class="steps">${ORDER_STATUSES.map((s,i)=>`<li class="${i<idx?"done":i===idx?"done now":""}"><i></i>${s}</li>`).join("")}</ul>
+      ${d.updatedAt ? `<p style="color:var(--muted);font-size:.85rem;margin-top:.6rem">Last updated ${new Date(d.updatedAt).toLocaleString("en-NG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</p>` : ""}</div>`;
+  }catch(e){ out.innerHTML = `<p class="msg err">Could not connect. Check your internet and try again.</p>`; }
+}
+$("#trackForm").addEventListener("submit", e=>{ e.preventDefault(); trackOrder($("#trackInput").value); });
 
 $("#priceGrid").addEventListener("click", e=>{
   const b = e.target.closest("button[data-k]"); if (!b) return;
@@ -884,135 +989,6 @@ $("#priceGrid").addEventListener("click", e=>{
 });
 $("#obClear").addEventListener("click", ()=>{ cart = {}; renderPrices(); renderCart(); });
 
-/* ===================== CHECKOUT ===================== */
-const STATUSES = ["Sent","Received","Washing","Ironing","Ready","Delivered"];
-const fsRoot = () => `projects/${CONFIG.firebase.projectId}/databases/(default)/documents`;
-const fsUrl = path => `https://firestore.googleapis.com/v1/${fsRoot()}${path}`;
-let orderCode = "";
-
-function newCode(){
-  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return "PL-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), n => A[n % A.length]).join("");
-}
-function readOrder(){
-  const D = site.delivery, lines = cartLines();
-  const pickup = $("#coMode").value === "pickup", express = $("#coSpeed").value === "express";
-  const area = pickup && D.areas.length && $("#coArea").value !== "" ? D.areas[+$("#coArea").value] : null;
-  const subtotal = lines.reduce((a,l)=>a+l.sub,0);
-  const expressFee = express ? Math.round(subtotal * D.expressPercent / 100) : 0;
-  const deliveryFee = area ? Number(area.fee)||0 : 0;
-  return {
-    name: $("#coName").value.trim(), phone: $("#coPhone").value.trim(),
-    mode: pickup ? "pickup" : "dropoff",
-    area: area ? area.name : (pickup && D.areas.length ? "Other area" : ""),
-    address: pickup ? $("#coAddress").value.trim() : "",
-    when: pickup && $("#coDate").value ? $("#coDate").value + ", " + $("#coTime").value : "",
-    speed: express ? "express" : "standard",
-    lines: lines.map(l=>`${l.text}: ${naira(l.sub)}`),
-    subtotal, expressFee, deliveryFee, total: subtotal + expressFee + deliveryFee,
-    feeToConfirm: pickup && !area
-  };
-}
-function orderMessage(o){
-  const P = CONFIG.payment;
-  return [
-    "Hello Papadam Laundry, I would like to place an order.", `Order code: ${orderCode}`, "",
-    ...o.lines.map(l=>"• "+l), "",
-    `Name: ${o.name}`, `Phone: ${o.phone}`,
-    o.mode === "pickup" ? "Pickup and delivery" : "I will drop off and collect",
-    o.area ? `Area: ${o.area}` : null, o.address ? `Address: ${o.address}` : null, o.when ? `Pickup: ${o.when}` : null,
-    `Turnaround: ${o.speed === "express" ? "Express" : "Standard"}`, "",
-    `Items: ${naira(o.subtotal)}`,
-    o.expressFee ? `Express fee: ${naira(o.expressFee)}` : null,
-    o.deliveryFee ? `Delivery fee: ${naira(o.deliveryFee)}` : null,
-    `Estimated total: ${naira(o.total)}${o.feeToConfirm ? " (delivery fee to be confirmed)" : ""}`, "",
-    `I will pay to:\n${P.bank} | ${P.accountName} | ${P.accountNumber}`, "",
-    `Track: ${location.origin}${location.pathname}?track=${orderCode}`
-  ].filter(x => x !== null && x !== false && x !== undefined).join("\n");
-}
-function updateCheckout(){
-  const o = readOrder();
-  $("#coPickup").hidden = o.mode !== "pickup";
-  const row = (a,b) => `<div class="pay-row"><span>${a}</span><b>${b}</b></div>`;
-  $("#coSum").innerHTML = row("Items", naira(o.subtotal))
-    + (o.expressFee ? row("Express", naira(o.expressFee)) : "")
-    + (o.mode === "pickup" ? row("Delivery", o.feeToConfirm ? "We will confirm" : naira(o.deliveryFee)) : "")
-    + row("Total", naira(o.total));
-  $("#coSend").href = waLink(site.contact.whatsapp, orderMessage(o));
-  $("#coMsg").textContent = "";
-}
-function openCheckout(){
-  if (!cartLines().length) return;
-  const D = site.delivery;
-  orderCode = newCode();
-  $("#coTitle").textContent = "Complete your order";
-  $("#coForm").querySelectorAll(":scope > *").forEach(el => el.style.display = "");
-  $("#coClose").textContent = "Close"; $("#coSend").textContent = "Send on WhatsApp";
-  delete $("#coSend").dataset.sent;
-  $("#coArea").innerHTML = `<option value="">Choose your area</option>` + D.areas.map((a,i)=>`<option value="${i}">${esc(a.name)} (${naira(a.fee)})</option>`).join("") + `<option value="">Other area</option>`;
-  $("#coAreaWrap").hidden = !D.areas.length;
-  $("#coSpeed").innerHTML = `<option value="standard">Standard (${esc(D.standardDays)} days)</option>` + (D.expressOn ? `<option value="express">Express (${esc(D.expressHours)} hours, +${esc(D.expressPercent)}%)</option>` : "");
-  const t = new Date(); $("#coDate").min = new Date(t - t.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  updateCheckout();
-  $("#checkout").hidden = false;
-}
-async function saveOrder(code, o){
-  const { feeToConfirm, ...data } = o;
-  const write = (col, fields) => ({
-    update: { name: `${fsRoot()}/${col}/${code}`, fields: toFS(fields).mapValue.fields },
-    updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
-    currentDocument: { exists: false }
-  });
-  const res = await fetch(fsUrl(":commit") + "?key=" + CONFIG.firebase.apiKey, {
-    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ writes: [ write("orders", data), write("tracking", { status:"Sent", speed:o.speed, readyBy:"" }) ] })
-  });
-  if (!res.ok) throw new Error("HTTP " + res.status);
-}
-$("#obSend").addEventListener("click", openCheckout);
-$("#coForm").addEventListener("input", updateCheckout);
-$("#coForm").addEventListener("change", updateCheckout);
-$("#coForm").addEventListener("submit", e => e.preventDefault());
-$("#coClose").addEventListener("click", ()=>{ $("#checkout").hidden = true; });
-$("#coSend").addEventListener("click", e=>{
-  if ($("#coSend").dataset.sent) return;
-  const o = readOrder();
-  const missing = !o.name || digits(o.phone).length < 10 || (o.mode === "pickup" && (!o.address || !o.when));
-  if (missing){ e.preventDefault(); $("#coMsg").textContent = "Please fill in your name, phone number" + (o.mode === "pickup" ? ", address and pickup date." : "."); return; }
-  const code = orderCode;
-  updateCheckout();
-  saveOrder(code, o).catch(err=>{ console.warn("Order not saved", err); $("#coMsg").textContent = "Online tracking is not available for this order. Please make sure you send the WhatsApp message."; });
-  // Let the link open WhatsApp first, then show the confirmation.
-  setTimeout(()=>{
-    $("#coSend").dataset.sent = "1";
-    $("#coTitle").textContent = "Your order code: " + code;
-    $("#coForm").querySelectorAll(":scope > :not(#coMsg)").forEach(el => el.style.display = "none");
-    $("#coSend").textContent = "Open WhatsApp again"; $("#coClose").textContent = "Done";
-    cart = {}; renderPrices(); renderCart();
-  }, 300);
-});
-
-/* ===================== TRACKING ===================== */
-async function trackOrder(raw){
-  const out = $("#trackResult");
-  let code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^PL/,"");
-  const card = html => { out.innerHTML = `<div class="track-card">${html}</div>`; };
-  if (code.length !== 8) return card("That code does not look right. It looks like PL-XXXXXXXX.");
-  code = "PL-" + code;
-  card("Checking...");
-  try{
-    const { res, body } = await fsFetch(fsUrl("/tracking/" + code) + "?key=" + CONFIG.firebase.apiKey);
-    if (res.status === 404) return card("No order found with that code. Check it and try again.");
-    if (!res.ok) throw fsError(res, body);
-    const d = fromFS({ mapValue: { fields: body.fields } });
-    const at = STATUSES.indexOf(d.status);
-    const ready = d.readyBy ? new Date(d.readyBy).toLocaleString("en-NG",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}) : "";
-    card(`<b class="pay-title">${code}</b>${d.speed === "express" ? "Express order" : "Standard order"}${ready && at < 4 ? `<br>Expected ready: <b>${esc(ready)}</b>` : ""}
-      <ol class="track-steps">${STATUSES.map((x,i)=>`<li class="${i<=at?"done":""}">${x === "Sent" ? "Order sent" : x}</li>`).join("")}</ol>`);
-  }catch(e){ card("Could not check right now. Please try again or message us on WhatsApp."); }
-}
-$("#trackForm").addEventListener("submit", e=>{ e.preventDefault(); trackOrder($("#trackCode").value); });
-
 /* ===================== NAV ===================== */
 const menuBtn = $("#menuBtn"), navLinks = $("#navLinks");
 menuBtn.addEventListener("click", ()=>{ const o = navLinks.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", o); });
@@ -1020,9 +996,8 @@ navLinks.addEventListener("click", e=>{ if (e.target.closest("a")) { navLinks.cl
 $("#yr").textContent = new Date().getFullYear();
 
 /* ===================== ADMIN ===================== */
-let draft = null, tab = "orders", dirty = false;
-let orders = null, ordersError = "";
-const TABS = [["orders","Orders"],["items","Prices"],["delivery","Delivery & express"],["services","Services"],["notice","Announcement"],["contact","Contact numbers"]];
+let draft = null, tab = "items", dirty = false;
+const TABS = [["items","Prices"],["services","Services"],["promos","Offers"],["reviews","Reviews"],["location","Location"],["orders","Orders"],["notice","Announcement"],["contact","Contact numbers"]];
 const isLocalAuthed = () => { try{ return sessionStorage.getItem("papadam_admin")==="1"; }catch(e){ return false; } };
 const isAuthed = () => fb ? (!!fb.auth.currentUser && allowedAdmin(fb.auth.currentUser)) : isLocalAuthed();
 
@@ -1086,7 +1061,7 @@ function renderLogin(msg){
   });
 }
 
-function startEditor(){ try{ localStorage.setItem("papadam_owner","1"); window["ga-disable-G-M0XYMPDZ7D"] = true; }catch(e){} draft = clone(site); dirty = false; drawEditor(); loadOrders(); }
+function startEditor(){ try{ localStorage.setItem("papadam_owner","1"); window["ga-disable-G-M0XYMPDZ7D"] = true; }catch(e){} draft = clone(site); dirty = false; drawEditor(); }
 
 function moveBtns(list,i){
   return `<button class="link-btn" data-act="up" data-list="${list}" data-i="${i}" aria-label="Move up">↑</button>
@@ -1155,90 +1130,72 @@ function panelContact(){
     </div>`;
 }
 
-async function adminFetch(url, opts = {}){
-  if (!fb || !fb.auth.currentUser) throw { message: "Sign in with Firebase to see orders." };
-  const token = await fb.auth.currentUser.getIdToken();
-  const { res, body } = await fsFetch(url, { ...opts, headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" } });
-  if (!res.ok) throw fsError(res, body);
-  return body;
+
+function panelPromos(){
+  return `<p class="lead" style="margin-bottom:1.2rem">Offers show in a "Current offers" section on the Home screen. Untick "Show" to hide one without deleting it.</p>
+    ${draft.promos.map((p,i)=>`
+      <div class="ed-item">
+        <label>Offer title</label><input data-path="promos.${i}.title" value="${esc(p.title||"")}" placeholder="e.g. 10% off your first order">
+        <label>Details (optional)</label><textarea rows="2" data-path="promos.${i}.text" placeholder="e.g. Valid until the end of December">${esc(p.text||"")}</textarea>
+        <label class="chk" style="margin-top:.7rem"><input type="checkbox" data-path="promos.${i}.on" ${p.on!==false?"checked":""}> Show on website</label>
+        <div class="ed-actions"><span></span><span>${moveBtns("promos",i)}<button class="link-btn danger" data-act="del" data-list="promos" data-i="${i}">Remove</button></span></div>
+      </div>`).join("")}
+    <button class="btn btn-ghost" data-act="addpromo">+ Add offer</button>`;
 }
-async function loadOrders(){
-  orders = null; ordersError = "";
-  if (tab === "orders") drawEditor();
-  try{
-    const list = async col => ((await adminFetch(fsUrl(`/${col}?pageSize=100&orderBy=createdAt%20desc`))).documents || [])
-      .map(d => ({ code: d.name.split("/").pop(), ...fromFS({ mapValue: { fields: d.fields } }) }));
-    const [o, t] = await Promise.all([list("orders"), list("tracking")]);
-    orders = o.map(x => ({ ...x, ...(t.find(y => y.code === x.code) || {}) }));
-  }catch(e){ ordersError = e.message || "Could not load orders."; orders = []; }
-  if (tab === "orders" && isAuthed()) drawEditor();
+function panelReviews(){
+  return `<p class="lead" style="margin-bottom:1.2rem">Add real reviews from your customers, with their permission. The section stays hidden until you add one.</p>
+    ${draft.reviews.map((r,i)=>`
+      <div class="ed-item">
+        <label>Review</label><textarea rows="3" data-path="reviews.${i}.text">${esc(r.text||"")}</textarea>
+        <label>Customer name</label><input data-path="reviews.${i}.name" value="${esc(r.name||"")}" placeholder="e.g. Mrs Adebayo">
+        <div class="ed-actions"><span></span><span>${moveBtns("reviews",i)}<button class="link-btn danger" data-act="del" data-list="reviews" data-i="${i}">Remove</button></span></div>
+      </div>`).join("")}
+    <button class="btn btn-ghost" data-act="addreview">+ Add review</button>`;
 }
-async function setStatus(code, status){
-  const o = orders.find(x => x.code === code);
-  const fields = { status };
-  // The ready time starts when you mark the clothes as received.
-  if (status !== "Sent" && !o.readyBy){
-    const D = site.delivery, hours = o.speed === "express" ? D.expressHours : D.standardDays * 24;
-    fields.readyBy = new Date(Date.now() + hours * 3600000).toISOString();
-  }
-  const mask = Object.keys(fields).map(k => "updateMask.fieldPaths=" + k).join("&");
-  await adminFetch(fsUrl(`/tracking/${code}?${mask}&currentDocument.exists=true`), { method:"PATCH", body: JSON.stringify({ fields: toFS(fields).mapValue.fields }) });
-  Object.assign(o, fields);
+function panelLocation(){
+  const L = draft.location;
+  return `<div class="ed-item">
+      <label for="lcA">Shop address</label><textarea id="lcA" rows="3" data-path="location.address" placeholder="Street, area, city">${esc(L.address||"")}</textarea>
+      <label for="lcN">Directions note (optional)</label><input id="lcN" data-path="location.note" value="${esc(L.note||"")}" placeholder="e.g. Opposite the filling station">
+      <p class="lead" style="font-size:.88rem;margin-top:.6rem">A "Get directions" button for Google Maps is added automatically.</p>
+    </div>
+    <div class="ed-item"><h3 style="font-size:1rem;color:var(--navy)">Opening hours</h3>
+      ${L.hours.map((x,i)=>`<div class="ed-opt" style="grid-template-columns:1fr 1fr 40px">
+        <div><label>Days</label><input data-path="location.hours.${i}.day" value="${esc(x.day||"")}" placeholder="Monday to Saturday"></div>
+        <div><label>Time</label><input data-path="location.hours.${i}.time" value="${esc(x.time||"")}" placeholder="8am to 6pm"></div>
+        <button class="icon-x" data-act="delhour" data-i="${i}" aria-label="Remove">&times;</button></div>`).join("")}
+      <div class="ed-actions"><button class="link-btn" data-act="addhour">+ Add hours</button></div>
+    </div>`;
 }
 function panelOrders(){
-  const top = `<p style="margin-bottom:1rem"><button class="link-btn" data-act="refresh">Refresh orders</button></p>`;
-  if (ordersError) return top + `<p class="msg err">${esc(ordersError)}</p>`;
-  if (!orders) return `<p class="lead">Loading orders...</p>`;
-  if (!orders.length) return top + `<p class="lead">No orders yet.</p>`;
-  return top + orders.map(o => `
+  return `<p class="lead" style="margin-bottom:1rem">Create an order number for a customer, send it to them, then update the status as their clothes move along. They see it on the Track screen. Don't put phone numbers or addresses here.</p>
+    ${fb ? "" : `<div class="mode-note">Order tracking needs Firebase, which did not load.</div>`}
     <div class="ed-item">
-      <b>${esc(o.code)}</b> · ${esc(naira(o.total))}${o.speed === "express" ? " · <b>EXPRESS</b>" : ""}
-      <p>${esc(o.name)} · <a href="${esc(waLink(o.phone))}" target="_blank" rel="noopener">${esc(o.phone)}</a></p>
-      <p class="lead" style="font-size:.88rem">${(o.lines||[]).map(esc).join("<br>")}<br>
-        ${o.mode === "pickup" ? esc(["Pickup", o.when, o.area, o.address].filter(Boolean).join(" · ")) : "Drop off"}<br>
-        ${o.createdAt ? "Sent " + esc(new Date(o.createdAt).toLocaleString("en-NG")) : ""}</p>
-      <label>Status</label>
-      <select data-order="${esc(o.code)}">${STATUSES.map(x=>`<option ${x===o.status?"selected":""}>${x}</option>`).join("")}</select>
-      <div class="ed-actions"><span></span><button class="link-btn danger" data-act="delorder" data-code="${esc(o.code)}">Delete order</button></div>
-    </div>`).join("");
-}
-function panelDelivery(){
-  const D = draft.delivery;
-  const num = (label, key) => `<label>${label}</label><input data-path="delivery.${key}" data-num type="number" inputmode="numeric" min="0" value="${esc(D[key])}">`;
-  return `<div class="ed-item">
-      ${num("Standard turnaround (days)","standardDays")}
-      <label class="chk" style="margin-top:1rem"><input type="checkbox" data-path="delivery.expressOn" ${D.expressOn?"checked":""}> Offer express</label>
-      ${num("Express turnaround (hours)","expressHours")}
-      ${num("Express extra charge (%)","expressPercent")}
+      <div class="ed-row">
+        <div><label for="ordName">Customer first name (optional)</label><input id="ordName"></div>
+        <div><label for="ordStatus">Status</label><select id="ordStatus">${ORDER_STATUSES.map(s=>`<option>${s}</option>`).join("")}</select></div>
+      </div>
+      <label for="ordNote">Note for the customer (optional)</label><input id="ordNote" placeholder="e.g. Ready after 4pm">
+      <button class="btn btn-primary" style="margin-top:1rem" data-act="ord-create">Create order number</button>
+      <div id="ordNew"></div>
     </div>
-    <p class="lead" style="margin-bottom:.8rem">Pickup areas and fees. With no areas, you confirm the fee on WhatsApp.</p>
-    ${D.areas.map((a,i)=>`
-      <div class="ed-opt" style="margin-bottom:.6rem">
-        <div><label>Area</label><input data-path="delivery.areas.${i}.name" value="${esc(a.name)}"></div>
-        <div><label>Fee (₦)</label><input data-path="delivery.areas.${i}.fee" data-num type="number" inputmode="numeric" min="0" step="50" value="${esc(a.fee ?? "")}"></div>
-        <button class="icon-x" data-act="delarea" data-i="${i}" aria-label="Remove area">&times;</button>
-      </div>`).join("")}
-    <button class="btn btn-ghost" data-act="addarea">+ Add area</button>`;
+    <div class="ed-item"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:1rem;color:var(--navy)">Recent orders</h3><button class="link-btn" data-act="ord-refresh">Refresh</button></div><div id="ordList"><p class="lead">Loading...</p></div></div>`;
 }
-$("#adminBody").addEventListener("change", async e=>{
-  const sel = e.target.closest("select[data-order]"); if (!sel) return;
-  const m = $("#saveMsg");
-  try{ await setStatus(sel.dataset.order, sel.value); m.className="msg ok"; m.textContent="Status updated."; }
-  catch(err){ m.className="msg err"; m.textContent="Could not update status: " + (err.message||""); }
-});
+function panelTest(){ return ""; }
 
 function drawEditor(){
-  const panels = { orders:panelOrders, delivery:panelDelivery, items:panelItems, services:panelServices, notice:panelNotice, contact:panelContact };
+  const panels = { items:panelItems, services:panelServices, promos:panelPromos, reviews:panelReviews, location:panelLocation, orders:panelOrders, notice:panelNotice, contact:panelContact };
   $("#adminBody").innerHTML = `
     ${fb ? "" : `<div class="mode-note"><b>Testing mode.</b> Firebase did not load, so changes save on this device only.</div>`}
     <h2 style="margin-top:0">Edit your website</h2>
-    <div class="admin-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?"on":""}" data-act="tab" data-pane="${k}">${l}</button>`).join("")}</div>
+    <div class="admin-tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?"on":""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</div>
     ${panels[tab]()}
+    <p style="margin-top:1rem"><button class="link-btn" data-act="testconn">Test database connection</button></p>
     <div class="save-bar"><div class="wrap">
       <span class="msg" id="saveMsg">${dirty ? "You have unsaved changes." : ""}</span>
       <span style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button class="btn btn-ghost" data-act="logout" style="padding:.7rem 1rem">Log out</button>
-        <button class="btn btn-primary" data-act="save">Save changes</button>
+        ${tab==="orders" ? "" : `<button class="btn btn-primary" data-act="save">Save changes</button>`}
       </span>
     </div></div>`;
 }
@@ -1265,15 +1222,11 @@ function cleanDraft(){
     options:(it.options||[]).filter(o=>(o.label||"").trim()).map(o=>({label:o.label.trim(), price:hasPrice(o.price)?Number(o.price):null})) }))
     .filter(it=>it.options.length);
   const services = draft.services.filter(s=>(s.title||"").trim()).map(s=>({ icon: ICONS[s.icon]?s.icon:"sparkle", title:s.title.trim(), text:(s.text||"").trim() }));
-  const D = draft.delivery;
-  const delivery = {
-    areas: D.areas.filter(a=>(a.name||"").trim()).map(a=>({ name:a.name.trim(), fee:Math.max(0, Math.round(Number(a.fee)||0)) })),
-    expressOn: !!D.expressOn,
-    expressPercent: Math.max(0, Number(D.expressPercent)||0),
-    expressHours: Number(D.expressHours) > 0 ? Number(D.expressHours) : 24,
-    standardDays: Number(D.standardDays) > 0 ? Number(D.standardDays) : 3
-  };
-  return { items, services, delivery, notice:{ on:!!draft.notice.on, text:(draft.notice.text||"").trim() },
+  const promos = draft.promos.filter(x=>(x.title||"").trim()).map(x=>({ title:x.title.trim(), text:(x.text||"").trim(), on:x.on!==false }));
+  const reviews = draft.reviews.filter(x=>(x.text||"").trim()).map(x=>({ text:x.text.trim(), name:(x.name||"").trim() }));
+  const location = { address:(draft.location.address||"").trim(), note:(draft.location.note||"").trim(),
+    hours:(draft.location.hours||[]).filter(x=>(x.day||"").trim()||(x.time||"").trim()).map(x=>({ day:(x.day||"").trim(), time:(x.time||"").trim() })) };
+  return { items, services, promos, reviews, location, notice:{ on:!!draft.notice.on, text:(draft.notice.text||"").trim() },
            contact:{ whatsapp:digits(draft.contact.whatsapp), call:digits(draft.contact.call) } };
 }
 
@@ -1282,15 +1235,16 @@ $("#adminBody").addEventListener("click", async e=>{
   e.preventDefault();
   const act = b.dataset.act, i = +b.dataset.i, list = b.dataset.list;
   const change = () => { dirty = true; drawEditor(); };
-  if (act==="tab"){ tab = b.dataset.pane; drawEditor(); $("#admin").scrollTop = 0; return; }
-  if (act==="refresh"){ loadOrders(); return; }
-  if (act==="delorder" && confirm("Delete this order for good?")){
-    try{ for (const col of ["orders","tracking"]) await adminFetch(fsUrl(`/${col}/${b.dataset.code}`), { method:"DELETE" }); orders = orders.filter(o=>o.code!==b.dataset.code); drawEditor(); }
-    catch(err){ $("#saveMsg").className="msg err"; $("#saveMsg").textContent="Could not delete: " + (err.message||""); }
-    return;
-  }
-  if (act==="addarea"){ draft.delivery.areas.push({name:"", fee:0}); change(); }
-  if (act==="delarea"){ draft.delivery.areas.splice(i,1); change(); }
+  if (act==="tab"){ tab = b.dataset.tab; drawEditor(); $("#admin").scrollTop = 0; if (tab==="orders") refreshOrders(); return; }
+  if (act==="addpromo"){ draft.promos.push({title:"", text:"", on:true}); change(); return; }
+  if (act==="addreview"){ draft.reviews.push({text:"", name:""}); change(); return; }
+  if (act==="addhour"){ draft.location.hours.push({day:"", time:""}); change(); return; }
+  if (act==="delhour"){ draft.location.hours.splice(i,1); change(); return; }
+  if (act==="testconn"){ testConnection(); return; }
+  if (act==="ord-refresh"){ refreshOrders(); return; }
+  if (act==="ord-create"){ createOrder(b); return; }
+  if (act==="ord-copy"){ copyText(orderMessage(b.dataset.oid, b.dataset.name), b); return; }
+  if (act==="ord-del"){ if (confirm("Delete order "+b.dataset.oid+"?")) deleteOrder(b.dataset.oid); return; }
   if (act==="addopt"){ draft.items[i].options.push({label:"Per piece", price:null}); change(); }
   if (act==="delopt"){ draft.items[i].options.splice(+b.dataset.j,1); change(); }
   if (act==="del" && confirm("Remove this?")){ draft[list].splice(i,1); change(); }
@@ -1316,8 +1270,93 @@ $("#adminBody").addEventListener("click", async e=>{
   }
 });
 
+
+/* ===================== ADMIN: ORDERS + CONNECTION TEST ===================== */
+function copyText(t, btn){
+  const old = btn.textContent;
+  const done = ok => { btn.textContent = ok ? "Copied" : "Copy failed"; setTimeout(()=>{ btn.textContent = old; }, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(()=>done(true), ()=>done(false));
+  else { const x = document.createElement("textarea"); x.value = t; document.body.appendChild(x); x.select(); let ok=false; try{ ok = document.execCommand("copy"); }catch(e){} x.remove(); done(ok); }
+}
+function orderMessage(id, name){
+  return `Hello${name ? " " + name : ""}, your Papadam Laundry order number is ${id}. You can track it here: ${location.origin}/?track=${id}`;
+}
+async function adminToken(){
+  const user = fb && fb.auth.currentUser; if (!user) throw { code:"signed-out", message:"Not signed in" };
+  return user.getIdToken();
+}
+async function ordReq(method, path, fields, mask){
+  const token = await adminToken();
+  let url = ORDERS_URL() + path;
+  if (mask) url += (url.includes("?") ? "&" : "?") + mask.map(m=>"updateMask.fieldPaths="+m).join("&");
+  const { res, body } = await fsFetch(url, { method, headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json" }, body: fields ? JSON.stringify({ fields }) : undefined });
+  if (!res.ok) throw fsError(res, body);
+  return body;
+}
+function ordErr(err){
+  return (err.code==="timeout"||err.code==="network") ? "Could not reach the database. Try another VPN server or Chrome."
+    : err.code==="permission-denied" ? "Firebase blocked this. Publish the new Firestore rules from the file notes, and sign in with your admin email."
+    : err.code==="signed-out" ? "You were signed out. Please sign in again." : "Error: " + (err.message||err.code);
+}
+let ordersCache = [];
+function renderOrderList(msg){
+  const box = $("#ordList"); if (!box) return;
+  if (msg){ box.innerHTML = `<p class="msg err">${esc(msg)}</p>`; return; }
+  if (!ordersCache.length){ box.innerHTML = `<p class="lead" style="font-size:.92rem">No orders yet.</p>`; return; }
+  box.innerHTML = ordersCache.map(o=>`<div class="ord-row">
+    <div><b>${esc(o.id)}</b>${o.name ? ` ${esc(o.name)}` : ""}<small>${o.updatedAt ? new Date(o.updatedAt).toLocaleString("en-NG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}) : ""}${o.note ? " | " + esc(o.note) : ""}</small></div>
+    <select data-oid="${esc(o.id)}" aria-label="Status for ${esc(o.id)}">${ORDER_STATUSES.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select>
+    <div class="acts"><button class="link-btn" data-act="ord-copy" data-oid="${esc(o.id)}" data-name="${esc(o.name||"")}">Copy message</button><button class="link-btn danger" data-act="ord-del" data-oid="${esc(o.id)}">Delete</button></div>
+  </div>`).join("");
+}
+async function refreshOrders(){
+  renderOrderList(); const box = $("#ordList"); if (box) box.innerHTML = `<p class="lead">Loading...</p>`;
+  if (!fb){ renderOrderList("Firebase did not load."); return; }
+  try{
+    const body = await ordReq("GET", "?pageSize=50&orderBy=updatedAt%20desc");
+    ordersCache = (body.documents||[]).map(d=>({ id:d.name.split("/").pop(), ...fromFS({ mapValue:{ fields:d.fields||{} } }) }));
+    renderOrderList();
+  }catch(err){ renderOrderList(ordErr(err)); }
+}
+async function createOrder(btn){
+  const code = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[n % 32]).join("");
+  const id = "PL-" + code(), name = $("#ordName").value.trim(), now = new Date().toISOString();
+  const fields = { status:{ stringValue:$("#ordStatus").value }, createdAt:{ stringValue:now }, updatedAt:{ stringValue:now } };
+  if (name) fields.name = { stringValue:name };
+  const note = $("#ordNote").value.trim(); if (note) fields.note = { stringValue:note };
+  const out = $("#ordNew");
+  try{
+    btn.disabled = true; out.innerHTML = `<p class="msg">Creating...</p>`;
+    await ordReq("PATCH", "/" + id, fields);
+    out.innerHTML = `<p class="msg ok">Order ${esc(id)} created. Send this to the customer:</p><textarea rows="3" readonly>${esc(orderMessage(id, name))}</textarea><button class="btn btn-ghost" style="margin-top:.6rem" id="ordCopyNew">Copy message</button>`;
+    $("#ordCopyNew").addEventListener("click", e=>copyText(orderMessage(id, name), e.target));
+    $("#ordName").value = ""; $("#ordNote").value = "";
+    refreshOrders();
+  }catch(err){ out.innerHTML = `<p class="msg err">${esc(ordErr(err))}</p>`; }
+  finally{ btn.disabled = false; }
+}
+async function deleteOrder(id){
+  try{ await ordReq("DELETE", "/" + encodeURIComponent(id)); ordersCache = ordersCache.filter(o=>o.id!==id); renderOrderList(); }
+  catch(err){ renderOrderList(ordErr(err)); }
+}
+$("#adminBody").addEventListener("change", async e=>{
+  const s = e.target; if (!s.dataset || !s.dataset.oid) return;
+  try{ await ordReq("PATCH", "/" + encodeURIComponent(s.dataset.oid), { status:{ stringValue:s.value }, updatedAt:{ stringValue:new Date().toISOString() } }, ["status","updatedAt"]); }
+  catch(err){ renderOrderList(ordErr(err)); }
+});
+async function testConnection(){
+  const m = $("#saveMsg"); m.className = "msg"; m.textContent = "Testing...";
+  if (!fb){ m.className = "msg err"; m.textContent = "Firebase did not load, so there is nothing to test."; return; }
+  try{
+    const token = await adminToken();
+    const { res, body } = await fsFetch(FS_DOC(), { headers:{ "Authorization":"Bearer " + token } }, 12000);
+    if (res.ok || res.status === 404){ m.className = "msg ok"; m.textContent = "Connected. The database is reachable and your account is allowed in."; }
+    else { const e = fsError(res, body); m.className = "msg err"; m.textContent = ordErr(e); }
+  }catch(err){ m.className = "msg err"; m.textContent = ordErr(err); }
+}
+
 /* ===================== APP VIEWS (phones) ===================== */
-const VIEW_OF = { top:"home", home:"home", how:"home", track:"home", services:"services", prices:"prices", contact:"contact" };
+const VIEW_OF = { top:"home", home:"home", how:"home", offers:"home", reviews:"home", services:"services", prices:"prices", book:"prices", track:"track", contact:"contact", location:"contact" };
 const appMQ = matchMedia("(max-width:860px)");
 function showView(v, anchor){
   document.body.dataset.v = v;
@@ -1426,9 +1465,9 @@ if (new URLSearchParams(location.search).get("check") === "1"){
   }
   await loadSite();
   renderAll();
+  const tq = new URLSearchParams(location.search).get("track");
+  if (tq){ showView("track"); $("#trackInput").value = tq; trackOrder(tq); }
   if (location.hash==="#admin") openAdmin();
-  const code = new URLSearchParams(location.search).get("track");
-  if (code){ $("#trackCode").value = code; showView("home"); $("#track").scrollIntoView(); trackOrder(code); }
 })();
 </script>
 </body>

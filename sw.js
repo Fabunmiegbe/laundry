@@ -1,6 +1,6 @@
 // Papadam Laundry service worker: makes the site installable and lets it open without internet.
 // Change the version number when you want every phone to refresh its saved copy.
-const CACHE = "papadam-v1";
+const CACHE = "papadam-v2";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
