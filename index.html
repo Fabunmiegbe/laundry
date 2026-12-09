@@ -657,6 +657,8 @@ const CONFIG = {
     measurementId: "G-M0XYMPDZ7D"
   },
   // Used only if Firebase fails to load (testing mode).
+  // Name of your Firestore database. Yours is called "default" (no brackets). Use "(default)" if Firebase shows it with brackets.
+  databaseId: "default",
   adminPin: "papadam2026",
   // Emails allowed into the admin page (Google or email/password). Leave empty to allow any signed-in user.
   // Your Firestore rules are what really protect the data, so keep the same email there.
@@ -755,7 +757,8 @@ async function initFirebase(){
 }
 
 /* Firestore over plain HTTPS (REST). Works through VPNs and strict browsers. */
-const FS_DOC = () => `https://firestore.googleapis.com/v1/projects/${CONFIG.firebase.projectId}/databases/(default)/documents/site/prices`;
+const FS_DB = () => `https://firestore.googleapis.com/v1/projects/${CONFIG.firebase.projectId}/databases/${CONFIG.databaseId || "(default)"}/documents`;
+const FS_DOC = () => `${FS_DB()}/site/prices`;
 
 function toFS(v){
   if (v === null || v === undefined) return { nullValue: null };
@@ -960,7 +963,7 @@ $("#bookForm").addEventListener("submit", e=>{
 
 /* ===================== ORDER TRACKING ===================== */
 const ORDER_STATUSES = ["Received","Washing","Ironing","Ready for pickup","Out for delivery","Delivered"];
-const ORDERS_URL = () => `https://firestore.googleapis.com/v1/projects/${CONFIG.firebase.projectId}/databases/(default)/documents/orders`;
+const ORDERS_URL = () => `${FS_DB()}/orders`;
 async function trackOrder(raw){
   const id = String(raw||"").toUpperCase().replace(/[^A-Z0-9-]/g,"");
   const out = $("#trackOut");
@@ -1261,7 +1264,7 @@ $("#adminBody").addEventListener("click", async e=>{
       m.className="msg err";
       m.textContent = (err.code==="timeout" || err.code==="network") ? "Could not reach firestore.googleapis.com. Your VPN or browser is blocking it. Try another VPN server or Chrome."
         : err.code==="permission-denied" ? "Firebase blocked this save. Check that your Firestore rules use your admin email and are published. (" + err.message + ")"
-        : err.code==="not-found" ? "No (default) Firestore database found. (" + err.message + ")"
+        : err.code==="not-found" ? "Firestore database not found. Check databaseId in the file settings matches the name shown in Firebase. (" + err.message + ")"
         : err.code==="signed-out" ? "You were signed out. Please sign in again."
         : "Could not save: " + (err.message || err.code || "unknown error");
       console.error(err);
