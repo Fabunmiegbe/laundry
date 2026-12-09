@@ -36,21 +36,27 @@
           rules_version = '2';
           service cloud.firestore {
             match /databases/{db}/documents {
+              function isAdmin() {
+                return request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
+              }
               match /site/prices {
                 allow read: if true;
-                allow write: if request.auth != null
-                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
+                allow write: if isAdmin()
                   && request.resource.data.keys().hasOnly(['items','services','notice','contact','location','reviews','promos','updatedAt'])
                   && request.resource.data.items is list
                   && request.resource.data.items.size() <= 150;
               }
               match /orders/{orderId} {
                 allow get: if true;
-                allow list: if request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
-                allow create, update: if request.auth != null
-                  && request.auth.token.email == "adegokeolokesusi@gmail.com"
+                allow list: if isAdmin();
+                allow create: if isAdmin()
+                  || (orderId.matches('PL-[A-Z0-9]{5}')
+                      && request.resource.data.keys().hasOnly(['name','status','createdAt','updatedAt'])
+                      && request.resource.data.status == 'Received'
+                      && (!('name' in request.resource.data) || request.resource.data.name.size() <= 25));
+                allow update: if isAdmin()
                   && request.resource.data.keys().hasOnly(['name','status','note','createdAt','updatedAt']);
-                allow delete: if request.auth != null && request.auth.token.email == "adegokeolokesusi@gmail.com";
+                allow delete: if isAdmin();
               }
               match /{document=**} {
                 allow read, write: if false;
@@ -348,6 +354,8 @@ html{-webkit-tap-highlight-color:transparent}
 .trackform{display:flex;gap:.6rem}
 .trackform input{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 .trackform .btn{flex-shrink:0}
+.trackcard[hidden]{display:none}
+.ordnum{font-size:1.8rem;font-weight:800;letter-spacing:.06em;color:var(--navy)}
 .trackcard{margin-top:1.4rem;max-width:560px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem}
 .trackcard h3{font-size:1.15rem}
 .trackcard .stat{display:inline-block;margin:.6rem 0;padding:.35rem .9rem;border-radius:999px;background:var(--navy);color:#fff;font-weight:700}
@@ -538,6 +546,16 @@ html{-webkit-tap-highlight-color:transparent}
         <button class="btn btn-wa" type="submit">Send request on WhatsApp</button>
         <p class="msg err" id="bookMsg"></p>
       </form>
+      <div class="trackcard" id="bookDone" hidden>
+        <h3>Request sent</h3>
+        <p>Your order number is</p>
+        <p class="ordnum" id="bookDoneNum"></p>
+        <p style="color:var(--muted);font-size:.92rem">Keep this number. Use it on the Track screen to see where your clothes are.</p>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem">
+          <button class="btn btn-primary" type="button" id="bookDoneTrack">Track this order</button>
+          <button class="btn btn-ghost" type="button" id="bookDoneCopy">Copy number</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -939,6 +957,18 @@ function renderLocation(){
 function renderAll(){ renderContact(); renderNotice(); renderOffers(); renderServices(); renderMini(); renderPrices(); renderCart(); renderReviews(); renderLocation(); }
 
 /* ===================== BOOKING FORM ===================== */
+function newOrderId(){
+  return "PL-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), n => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[n % 32]).join("");
+}
+// Creates the tracking record for a new booking. Only a first name is stored, never a phone number or address.
+function createPublicOrder(id, name){
+  const now = new Date().toISOString();
+  const fields = { status:{ stringValue:"Received" }, createdAt:{ stringValue:now }, updatedAt:{ stringValue:now } };
+  if (name) fields.name = { stringValue:name };
+  fsFetch(`${ORDERS_URL()}/${id}?key=${CONFIG.firebase.apiKey}&currentDocument.exists=false`, {
+    method:"PATCH", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ fields })
+  }, 10000).catch(()=>{});
+}
 function syncBookMethod(){
   const pick = $("#bookForm").elements.method.value === "pickup";
   $("#bkAddrWrap").hidden = !pick;
@@ -958,8 +988,16 @@ $("#bookForm").addEventListener("submit", e=>{
   const lines = cartLines();
   if (lines.length){ msg += "\n\nItems:\n" + lines.map(l=>`• ${l.text}: ${naira(l.sub)}`).join("\n") + `\nEstimated total: ${naira(lines.reduce((a,l)=>a+l.sub,0))}`; }
   if (v("notes")) msg += `\n\nNotes: ${v("notes")}`;
+  const oid = newOrderId();
+  msg += `\n\nOrder number: ${oid}\nTrack your order: ${location.origin}/?track=${oid}`;
+  createPublicOrder(oid, v("name").split(/\s+/)[0].slice(0,20));
   window.open(waLink(site.contact.whatsapp, msg), "_blank", "noopener");
+  $("#bookDoneNum").textContent = oid; $("#bookDone").hidden = false;
+  $("#bookDone").scrollIntoView({ behavior:"smooth", block:"center" });
 });
+
+$("#bookDoneTrack").addEventListener("click", ()=>{ const id = $("#bookDoneNum").textContent; showView("track"); $("#trackInput").value = id; trackOrder(id); });
+$("#bookDoneCopy").addEventListener("click", e=>copyText($("#bookDoneNum").textContent, e.target));
 
 /* ===================== ORDER TRACKING ===================== */
 const ORDER_STATUSES = ["Received","Washing","Ironing","Ready for pickup","Out for delivery","Delivered"];
@@ -971,7 +1009,7 @@ async function trackOrder(raw){
   out.innerHTML = `<p class="msg">Checking...</p>`;
   try{
     const { res, body } = await fsFetch(`${ORDERS_URL()}/${encodeURIComponent(id)}?key=${CONFIG.firebase.apiKey}`, {}, 12000);
-    if (res.status === 404){ out.innerHTML = `<p class="msg err">We could not find that order number. Check it and try again, or message us on WhatsApp.</p>`; return; }
+    if (res.status === 404){ out.innerHTML = `<p class="msg err">We could not find that order number. Check it and try again. If you just sent a request, wait a minute and check again, or message us on WhatsApp.</p>`; return; }
     if (!res.ok){ out.innerHTML = `<p class="msg err">Could not check right now. Please try again or message us on WhatsApp.</p>`; return; }
     const d = fromFS({ mapValue:{ fields: body.fields||{} } });
     const idx = Math.max(0, ORDER_STATUSES.indexOf(d.status));
